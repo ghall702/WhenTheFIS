@@ -1,0 +1,116 @@
+package uk.georgehall.whenthefis.sync
+
+import android.content.Context
+import androidx.hilt.work.HiltWorker
+import androidx.work.BackoffPolicy
+import androidx.work.Constraints
+import androidx.work.CoroutineWorker
+import androidx.work.ExistingPeriodicWorkPolicy
+import androidx.work.ExistingWorkPolicy
+import androidx.work.NetworkType
+import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.OutOfQuotaPolicy
+import androidx.work.PeriodicWorkRequestBuilder
+import androidx.work.WorkManager
+import androidx.work.WorkerParameters
+import dagger.assisted.Assisted
+import dagger.assisted.AssistedInject
+import dagger.hilt.android.qualifiers.ApplicationContext
+import uk.georgehall.whenthefis.core.SessionStore
+import uk.georgehall.whenthefis.core.UkTime
+import uk.georgehall.whenthefis.data.repo.AccountRepository
+import uk.georgehall.whenthefis.data.repo.HubRepository
+import uk.georgehall.whenthefis.push.PushTokens
+import uk.georgehall.whenthefis.widget.WidgetUpdater
+import java.util.concurrent.TimeUnit
+import javax.inject.Inject
+import javax.inject.Singleton
+
+/** Full refresh of the local cache from /bootstrap (silent "sync" pushes, periodic refresh, app start). */
+@HiltWorker
+class SyncWorker @AssistedInject constructor(
+    @Assisted ctx: Context,
+    @Assisted params: WorkerParameters,
+    private val hub: HubRepository,
+    private val store: SessionStore,
+    private val widgets: WidgetUpdater,
+) : CoroutineWorker(ctx, params) {
+    override suspend fun doWork(): Result {
+        if (store.current == null) return Result.success()
+        val r = hub.bootstrap(UkTime.todayIso())
+        widgets.updateAll()
+        return if (r.isSuccess) Result.success() else if (runAttemptCount < 4) Result.retry() else Result.failure()
+    }
+}
+
+/** Sends queued ticks / snoozes (from the app, notification buttons or the widget), then refreshes today. */
+@HiltWorker
+class OutboxWorker @AssistedInject constructor(
+    @Assisted ctx: Context,
+    @Assisted params: WorkerParameters,
+    private val hub: HubRepository,
+    private val widgets: WidgetUpdater,
+) : CoroutineWorker(ctx, params) {
+    override suspend fun doWork(): Result {
+        val done = hub.flushOutbox()
+        if (!done) return Result.retry()
+        hub.refreshBoard(UkTime.todayIso())
+        widgets.updateAll()
+        return Result.success()
+    }
+}
+
+/** Registers the FCM token with POST /devices. */
+@HiltWorker
+class RegisterDeviceWorker @AssistedInject constructor(
+    @Assisted ctx: Context,
+    @Assisted params: WorkerParameters,
+    private val account: AccountRepository,
+    private val store: SessionStore,
+    private val tokens: PushTokens,
+) : CoroutineWorker(ctx, params) {
+    override suspend fun doWork(): Result {
+        if (store.current == null) return Result.success()
+        val token = inputData.getString("token") ?: tokens.fetch() ?: return Result.success()
+        return if (account.registerDevice(token).isSuccess) Result.success() else Result.retry()
+    }
+}
+
+@Singleton
+class SyncScheduler @Inject constructor(@ApplicationContext private val ctx: Context) {
+    private val wm get() = WorkManager.getInstance(ctx)
+    private val online = Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()
+
+    fun syncNow() {
+        wm.enqueueUniqueWork(
+            "sync", ExistingWorkPolicy.REPLACE,
+            OneTimeWorkRequestBuilder<SyncWorker>().setConstraints(online)
+                .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 30, TimeUnit.SECONDS).build(),
+        )
+    }
+
+    fun flushOutbox() {
+        wm.enqueueUniqueWork(
+            "outbox", ExistingWorkPolicy.APPEND_OR_REPLACE,
+            OneTimeWorkRequestBuilder<OutboxWorker>().setConstraints(online)
+                .setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST)
+                .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 15, TimeUnit.SECONDS).build(),
+        )
+    }
+
+    fun registerDevice(token: String? = null) {
+        val b = OneTimeWorkRequestBuilder<RegisterDeviceWorker>().setConstraints(online)
+            .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 1, TimeUnit.MINUTES)
+        if (token != null) b.setInputData(androidx.work.workDataOf("token" to token))
+        wm.enqueueUniqueWork("register-device", ExistingWorkPolicy.REPLACE, b.build())
+    }
+
+    fun schedulePeriodic() {
+        wm.enqueueUniquePeriodicWork(
+            "periodic-sync", ExistingPeriodicWorkPolicy.KEEP,
+            PeriodicWorkRequestBuilder<SyncWorker>(1, TimeUnit.HOURS).setConstraints(online).build(),
+        )
+    }
+
+    fun cancelAll() = wm.cancelAllWork()
+}

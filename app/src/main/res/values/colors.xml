@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="canvas">#F5F3FF</color>
+    <color name="violet">#7C3AED</color>
+    <color name="violet_light">#8B5CF6</color>
+    <color name="ink">#1E1B2E</color>
+    <color name="launcher_bg">#7C3AED</color>
+</resources>

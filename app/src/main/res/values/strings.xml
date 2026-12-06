@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">When The F Is</string>
+    <string name="widget_name">Today\'s checklist</string>
+    <string name="widget_description">Your tasks for today, tick them off from the home screen</string>
+    <string name="channel_reminders">Reminders</string>
+    <string name="channel_reminders_desc">Tasks that are due now, with Done and Snooze buttons</string>
+    <string name="channel_summary">Daily briefings</string>
+    <string name="channel_summary_desc">Morning summary and evening check of what\'s left</string>
+    <string name="channel_activity">Hand-overs</string>
+    <string name="channel_activity_desc">When something is handed over or assigned to you</string>
+</resources>

@@ -1,0 +1,110 @@
+package uk.georgehall.whenthefis.core
+
+import android.content.Context
+import android.content.SharedPreferences
+import androidx.core.content.edit
+import androidx.security.crypto.EncryptedSharedPreferences
+import androidx.security.crypto.MasterKey
+import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import uk.georgehall.whenthefis.BuildConfig
+import java.util.UUID
+import javax.inject.Inject
+import javax.inject.Singleton
+
+data class Session(
+    val accessToken: String,
+    val refreshToken: String,
+    val expiresAt: Long?,
+    val profileId: String,
+    val displayName: String,
+    val isAdmin: Boolean,
+)
+
+/** Tokens and device identity, kept in encrypted preferences. */
+@Singleton
+class SessionStore @Inject constructor(@ApplicationContext context: Context) {
+    private val prefs: SharedPreferences = runCatching {
+        val key = MasterKey.Builder(context).setKeyScheme(MasterKey.KeyScheme.AES256_GCM).build()
+        EncryptedSharedPreferences.create(
+            context, "wtf_session", key,
+            EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
+            EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM,
+        )
+    }.getOrElse { context.getSharedPreferences("wtf_session_plain", Context.MODE_PRIVATE) }
+
+    private val _session = MutableStateFlow(read())
+    val session: StateFlow<Session?> = _session.asStateFlow()
+    val current: Session? get() = _session.value
+
+    private fun read(): Session? {
+        val access = prefs.getString("access", null) ?: return null
+        return Session(
+            accessToken = access,
+            refreshToken = prefs.getString("refresh", "") ?: "",
+            expiresAt = prefs.getLong("expires", 0L).takeIf { it > 0 },
+            profileId = prefs.getString("profile_id", "") ?: "",
+            displayName = prefs.getString("display_name", "") ?: "",
+            isAdmin = prefs.getBoolean("is_admin", false),
+        )
+    }
+
+    @Synchronized
+    fun save(s: Session) {
+        prefs.edit(commit = true) {
+            putString("access", s.accessToken)
+            putString("refresh", s.refreshToken)
+            putLong("expires", s.expiresAt ?: 0L)
+            putString("profile_id", s.profileId)
+            putString("display_name", s.displayName)
+            putBoolean("is_admin", s.isAdmin)
+        }
+        _session.value = s
+    }
+
+    @Synchronized
+    fun clear() {
+        prefs.edit(commit = true) {
+            remove("access"); remove("refresh"); remove("expires")
+            remove("profile_id"); remove("display_name"); remove("is_admin")
+            remove("server_device_id"); remove("fcm_token_sent")
+        }
+        _session.value = null
+    }
+
+    /** Stable per-install id, sent as X-Device-Id until the server assigns its own device id. */
+    val installId: String
+        get() = prefs.getString("install_id", null) ?: UUID.randomUUID().toString().also { prefs.edit { putString("install_id", it) } }
+
+    /** Id the server returned from POST /devices (what the API expects in X-Device-Id). */
+    var serverDeviceId: String?
+        get() = prefs.getString("server_device_id", null)
+        set(v) = prefs.edit { if (v == null) remove("server_device_id") else putString("server_device_id", v) }
+
+    val deviceIdHeader: String get() = serverDeviceId ?: installId
+
+    var fcmTokenSent: String?
+        get() = prefs.getString("fcm_token_sent", null)
+        set(v) = prefs.edit { if (v == null) remove("fcm_token_sent") else putString("fcm_token_sent", v) }
+
+    var baseUrl: String
+        get() = prefs.getString("base_url", null) ?: BuildConfig.DEFAULT_BASE_URL
+        set(v) = prefs.edit {
+            val norm = v.trim().let { if (it.endsWith("/")) it else "$it/" }
+            if (norm == BuildConfig.DEFAULT_BASE_URL) remove("base_url") else putString("base_url", norm)
+        }
+
+    var remindersEnabled: Boolean
+        get() = prefs.getBoolean("reminders_enabled", true)
+        set(v) = prefs.edit { putBoolean("reminders_enabled", v) }
+
+    var ttsEnabled: Boolean
+        get() = prefs.getBoolean("tts_enabled", false)
+        set(v) = prefs.edit { putBoolean("tts_enabled", v) }
+
+    var widgetPerson: String
+        get() = prefs.getString("widget_person", "me") ?: "me"
+        set(v) = prefs.edit { putString("widget_person", v) }
+}

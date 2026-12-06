@@ -1,0 +1,111 @@
+package uk.georgehall.whenthefis.domain
+
+import uk.georgehall.whenthefis.data.local.CategoryEntity
+import uk.georgehall.whenthefis.data.local.PersonEntity
+import uk.georgehall.whenthefis.data.local.SlotEntity
+
+enum class SlotStatus(val api: String) {
+    Done("done"), Overdue("overdue"), DueSoon("due_soon"), Waiting("waiting"), Todo("todo"), NotDue("not_due");
+    companion object { fun of(s: String) = entries.firstOrNull { it.api == s } ?: Todo }
+}
+
+data class Person(val id: String, val name: String, val colour: String)
+data class Category(val id: String, val name: String, val colour: String, val isPrivate: Boolean)
+
+data class Slot(
+    val key: String,
+    val taskId: String,
+    val title: String,
+    val dueDate: String,
+    val dueTime: String?,
+    val kind: String,
+    val notes: String?,
+    val column: String,
+    val ownerId: String?,
+    val owner: String?,
+    val ownerColour: String?,
+    val assigneeType: String,
+    val categoryName: String?,
+    val categoryColour: String?,
+    val waitingOn: String?,
+    val steps: List<String>,
+    val recurrenceText: String?,
+    val status: SlotStatus,
+    val completed: Boolean,
+    val completedBy: String?,
+    val pending: Boolean,
+) {
+    /** profile_id to send with complete/undo/snooze: only "both" tasks carry one. */
+    val profileIdForApi: String? get() = if (assigneeType == "both") ownerId else null
+}
+
+data class Board(
+    val date: String,
+    val today: List<Slot> = emptyList(),
+    val overdue: List<Slot> = emptyList(),
+    val upcoming: List<Slot> = emptyList(),
+) {
+    val done get() = today.count { it.completed }
+    val total get() = today.size
+}
+
+/** Checklist filter, mirroring the server's person=me | shared | <profile id>. */
+sealed interface PersonFilter {
+    data object Me : PersonFilter
+    data object Shared : PersonFilter
+    data object Everyone : PersonFilter
+    data class Of(val id: String) : PersonFilter
+
+    fun matches(s: Slot, me: String?): Boolean = when (this) {
+        Everyone -> true
+        Me -> s.ownerId == null || s.ownerId == me
+        Shared -> s.column == "shared"
+        is Of -> s.ownerId == id
+    }
+
+    val key: String get() = when (this) { Me -> "me"; Shared -> "shared"; Everyone -> "all"; is Of -> id }
+
+    companion object {
+        fun fromKey(k: String): PersonFilter = when (k) { "me" -> Me; "shared" -> Shared; "all" -> Everyone; else -> Of(k) }
+    }
+}
+
+fun Board.filtered(f: PersonFilter, me: String?) = copy(
+    today = today.filter { f.matches(it, me) },
+    overdue = overdue.filter { f.matches(it, me) },
+    upcoming = upcoming.filter { f.matches(it, me) },
+)
+
+fun SlotEntity.toDomain() = Slot(
+    key, taskId, title, dueDate, dueTime, kind, notes, column, ownerId, owner, ownerColour, assigneeType,
+    categoryName, categoryColour, waitingOn, steps, recurrenceText, SlotStatus.of(status), completed, completedBy, pending,
+)
+
+fun PersonEntity.toDomain() = Person(id, displayName, colour)
+fun CategoryEntity.toDomain() = Category(id, name, colour, isPrivate)
+
+fun List<SlotEntity>.toBoard(date: String): Board {
+    val by = groupBy { it.section }
+    return Board(
+        date,
+        by["today"].orEmpty().sortedBy { it.position }.map { it.toDomain() },
+        by["overdue"].orEmpty().sortedBy { it.position }.map { it.toDomain() },
+        by["upcoming"].orEmpty().sortedBy { it.position }.map { it.toDomain() },
+    )
+}
+
+/** Recurrence as the API understands it, with the UK-friendly labels shown in the editor. */
+data class Recurrence(val type: String = "none", val days: List<Int> = emptyList(), val interval: Int = 1, val unit: String = "week") {
+    fun describe(): String = when (type) {
+        "none" -> "One-off"
+        "daily" -> "Every day"
+        "weekdays" -> if (days.isEmpty()) "Selected days" else days.sorted().joinToString(", ") { DAY_NAMES[it] }
+        "weekly" -> "Weekly"
+        "fortnightly" -> "Fortnightly"
+        "monthly" -> "Monthly"
+        "annual" -> "Every year"
+        "custom" -> "Every $interval $unit${if (interval == 1) "" else "s"}"
+        else -> type
+    }
+    companion object { val DAY_NAMES = listOf("Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat") }
+}
