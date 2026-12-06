@@ -1,5 +1,7 @@
 package uk.georgehall.whenthefis.ui.settings
 
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.material.icons.rounded.Kitchen
 import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Build
@@ -70,7 +72,7 @@ import uk.georgehall.whenthefis.ui.theme.PALETTE
 import uk.georgehall.whenthefis.ui.theme.colourFor
 
 @Composable
-fun SettingsScreen(onLogout: () -> Unit, vm: SettingsViewModel = hiltViewModel()) {
+fun SettingsScreen(onLogout: () -> Unit, onKitchen: () -> Unit = {}, vm: SettingsViewModel = hiltViewModel()) {
     val ui by vm.ui.collectAsStateWithLifecycle()
     val ctx = LocalContext.current
     val snackbar = LocalSnackbar.current
@@ -151,7 +153,32 @@ fun SettingsScreen(onLogout: () -> Unit, vm: SettingsViewModel = hiltViewModel()
             }
         }
 
-        SectionHeader("Home-screen widget")
+        SectionHeader("Kitchen display")
+        Text("A full-screen board with a column for each person and Shared. Great on a tablet on the wall.", style = MaterialTheme.typography.bodySmall, color = Aurora.Muted)
+        Spacer(Modifier.height(8.dp))
+        GhostPillButton("Open kitchen display", onKitchen, Modifier.fillMaxWidth(), icon = Icons.Rounded.Kitchen)
+
+        SectionHeader("Home-screen widgets")
+        Text("Add as many as you like and resize them. Tap a widget's filter chip to switch person, and ↻ to refresh.", style = MaterialTheme.typography.bodySmall, color = Aurora.Muted)
+        Spacer(Modifier.height(8.dp))
+        val ctx = LocalContext.current
+        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf(
+                "My tasks" to uk.georgehall.whenthefis.widget.TodayWidgetReceiver::class.java,
+                "Everyone" to uk.georgehall.whenthefis.widget.EveryoneWidgetReceiver::class.java,
+                "Shared" to uk.georgehall.whenthefis.widget.SharedWidgetReceiver::class.java,
+                "Coming up" to uk.georgehall.whenthefis.widget.UpcomingWidgetReceiver::class.java,
+            ).forEach { (label, cls) ->
+                SelectPill("+ $label", false, {
+                    val m = android.appwidget.AppWidgetManager.getInstance(ctx)
+                    if (m.isRequestPinAppWidgetSupported) m.requestPinAppWidget(android.content.ComponentName(ctx, cls), null, null)
+                    else android.widget.Toast.makeText(ctx, "Long-press your home screen, then choose Widgets", android.widget.Toast.LENGTH_LONG).show()
+                })
+            }
+        }
+        Spacer(Modifier.height(10.dp))
+        Text("“My tasks” and “Coming up” start with", style = MaterialTheme.typography.bodySmall, color = Aurora.Muted)
+        Spacer(Modifier.height(6.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             SelectPill("My tasks", ui.widgetPerson == "me", { vm.setWidgetPerson("me") })
             SelectPill("Shared", ui.widgetPerson == "shared", { vm.setWidgetPerson("shared") })

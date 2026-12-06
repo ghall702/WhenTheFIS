@@ -104,6 +104,20 @@ class SessionStore @Inject constructor(@ApplicationContext context: Context) {
         get() = prefs.getBoolean("tts_enabled", false)
         set(v) = prefs.edit { putBoolean("tts_enabled", v) }
 
+    // ---- Kitchen display preferences ----
+    var kitchenSize: Int
+        get() = prefs.getInt("kitchen_size", 2)
+        set(v) = prefs.edit { putInt("kitchen_size", v) }
+    var kitchenShowDone: Boolean
+        get() = prefs.getBoolean("kitchen_show_done", true)
+        set(v) = prefs.edit { putBoolean("kitchen_show_done", v) }
+    var kitchenShowOverdue: Boolean
+        get() = prefs.getBoolean("kitchen_show_overdue", true)
+        set(v) = prefs.edit { putBoolean("kitchen_show_overdue", v) }
+    var kitchenKeepAwake: Boolean
+        get() = prefs.getBoolean("kitchen_keep_awake", true)
+        set(v) = prefs.edit { putBoolean("kitchen_keep_awake", v) }
+
     var widgetPerson: String
         get() = prefs.getString("widget_person", "me") ?: "me"
         set(v) = prefs.edit { putString("widget_person", v) }

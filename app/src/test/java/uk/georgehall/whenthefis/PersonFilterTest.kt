@@ -9,7 +9,7 @@ import uk.georgehall.whenthefis.domain.SlotStatus
 /** Mirrors the server's person=me | shared | <id> filter. */
 class PersonFilterTest {
     private fun slot(owner: String?, column: String) = Slot("k$owner$column", "t", "T", "2026-12-06", null, "task", null, column, owner, null, null,
-        if (owner == null) "either" else "person", null, null, null, emptyList(), null, SlotStatus.Todo, false, null, false)
+        if (owner == null) "either" else "person", null, null, null, null, emptyList(), null, SlotStatus.Todo, false, null, false)
 
     private val mine = slot("me", "me")
     private val either = slot(null, "shared")

@@ -30,6 +30,7 @@ import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.CloudOff
+import androidx.compose.material.icons.rounded.Kitchen
 import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
@@ -79,6 +80,7 @@ fun TodayScreen(
     onOpenTask: (Slot) -> Unit,
     onAdd: (String) -> Unit,
     onNotifications: () -> Unit,
+    onKitchen: () -> Unit,
     vm: TodayViewModel = hiltViewModel(),
 ) {
     val ui by vm.ui.collectAsStateWithLifecycle()
@@ -107,7 +109,7 @@ fun TodayScreen(
         PullToRefreshBox(isRefreshing = ui.refreshing, onRefresh = { vm.refresh() }, modifier = Modifier.fillMaxSize()) {
             LazyColumn(state = listState, contentPadding = PaddingValues(bottom = 120.dp), modifier = Modifier.fillMaxSize()) {
                 item(key = "header") {
-                    Header(ui, isToday, onNotifications, onPrev = { vm.shiftDay(-1) }, onNext = { vm.shiftDay(1) }, onPickDate = { pickDate = true }, onToday = { vm.setDate(UkTime.today()) })
+                    Header(ui, isToday, onNotifications, onKitchen, onPrev = { vm.shiftDay(-1) }, onNext = { vm.shiftDay(1) }, onPickDate = { pickDate = true }, onToday = { vm.setDate(UkTime.today()) })
                 }
                 stickyHeader(key = "filters") {
                     FilterRow(ui, onFilter = vm::setFilter)
@@ -164,7 +166,7 @@ private fun Card(s: Slot, vm: TodayViewModel, onOpen: (Slot) -> Unit, showDate: 
 }
 
 @Composable
-private fun Header(ui: TodayUi, isToday: Boolean, onNotifications: () -> Unit, onPrev: () -> Unit, onNext: () -> Unit, onPickDate: () -> Unit, onToday: () -> Unit) {
+private fun Header(ui: TodayUi, isToday: Boolean, onNotifications: () -> Unit, onKitchen: () -> Unit, onPrev: () -> Unit, onNext: () -> Unit, onPickDate: () -> Unit, onToday: () -> Unit) {
     val progress = if (ui.board.total == 0) 0f else ui.board.done.toFloat() / ui.board.total
     val animated by animateFloatAsState(progress, spring(dampingRatio = 0.7f), label = "progress")
     Column(Modifier.statusBarsPadding().padding(horizontal = 16.dp, vertical = 8.dp)) {
@@ -174,6 +176,7 @@ private fun Header(ui: TodayUi, isToday: Boolean, onNotifications: () -> Unit, o
                 Text("When The F Is", style = MaterialTheme.typography.headlineSmall)
             }
             if (ui.pending > 0) Icon(Icons.Rounded.CloudOff, "${ui.pending} changes waiting to sync", tint = Aurora.Muted, modifier = Modifier.padding(end = 4.dp).size(20.dp))
+            IconButton(onClick = onKitchen) { Icon(Icons.Rounded.Kitchen, "Kitchen display", tint = Aurora.Ink) }
             IconButton(onClick = onNotifications) {
                 BadgedBox(badge = { if (ui.unread > 0) Badge(containerColor = Aurora.Pink) { Text(if (ui.unread > 99) "99+" else "${ui.unread}") } }) {
                     Icon(Icons.Rounded.Notifications, "Notifications", tint = Aurora.Ink)
@@ -187,7 +190,7 @@ private fun Header(ui: TodayUi, isToday: Boolean, onNotifications: () -> Unit, o
                     IconButton(onClick = onPrev, modifier = Modifier.size(32.dp)) { Icon(Icons.AutoMirrored.Rounded.KeyboardArrowLeft, "Previous day", tint = Color.White) }
                     Column(Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).clickable(onClick = onPickDate).padding(horizontal = 6.dp, vertical = 2.dp)) {
                         Text(if (isToday) "Today" else UkTime.relative(ui.date), style = MaterialTheme.typography.labelLarge, color = Color.White.copy(alpha = .85f))
-                        Text(UkTime.longDate(ui.date), style = MaterialTheme.typography.titleLarge, color = Color.White)
+                        Text(UkTime.longDate(ui.date), style = MaterialTheme.typography.titleLarge, color = Color.White, maxLines = 1, softWrap = false, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                     }
                     if (!isToday) Text("Today", color = Color.White, style = MaterialTheme.typography.labelLarge, modifier = Modifier.clip(CircleShape).background(Color.White.copy(alpha = .22f)).clickable(onClick = onToday).padding(horizontal = 12.dp, vertical = 6.dp))
                     IconButton(onClick = onNext, modifier = Modifier.size(32.dp)) { Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, "Next day", tint = Color.White) }

@@ -25,6 +25,7 @@ data class Slot(
     val owner: String?,
     val ownerColour: String?,
     val assigneeType: String,
+    val categoryId: String?,
     val categoryName: String?,
     val categoryColour: String?,
     val waitingOn: String?,
@@ -78,7 +79,7 @@ fun Board.filtered(f: PersonFilter, me: String?) = copy(
 
 fun SlotEntity.toDomain() = Slot(
     key, taskId, title, dueDate, dueTime, kind, notes, column, ownerId, owner, ownerColour, assigneeType,
-    categoryName, categoryColour, waitingOn, steps, recurrenceText, SlotStatus.of(status), completed, completedBy, pending,
+    categoryId, categoryName, categoryColour, waitingOn, steps, recurrenceText, SlotStatus.of(status), completed, completedBy, pending,
 )
 
 fun PersonEntity.toDomain() = Person(id, displayName, colour)

@@ -72,6 +72,7 @@ object Routes {
     fun edit(id: String? = null, date: String? = null) =
         listOfNotNull(id?.let { "id=$it" }, date?.let { "date=$it" }).joinToString("&").let { if (it.isEmpty()) "edit" else "edit?$it" }
     const val NOTIFICATIONS = "notifications"
+    const val KITCHEN = "kitchen"
 }
 
 @Composable
@@ -124,7 +125,7 @@ private fun MainShell(vm: AppViewModel, snackbar: SnackbarHostState) {
                             selected = route == t.route,
                             onClick = { nav.switchTab(t.route) },
                             icon = { Icon(t.icon, null) },
-                            label = { Text(t.label, style = MaterialTheme.typography.labelSmall) },
+                            label = { Text(t.label, style = MaterialTheme.typography.labelSmall, maxLines = 1, softWrap = false) },
                             colors = NavigationBarItemDefaults.colors(
                                 selectedIconColor = Aurora.Violet, selectedTextColor = Aurora.Violet,
                                 indicatorColor = Aurora.VioletWash, unselectedIconColor = Aurora.Muted, unselectedTextColor = Aurora.Muted,
@@ -141,6 +142,7 @@ private fun MainShell(vm: AppViewModel, snackbar: SnackbarHostState) {
                     onOpenTask = { nav.navigate(Routes.task(it.taskId, it.dueDate)) },
                     onAdd = { nav.navigate(Routes.edit(date = it)) },
                     onNotifications = { nav.navigate(Routes.NOTIFICATIONS) },
+                    onKitchen = { nav.navigate(Routes.KITCHEN) { launchSingleTop = true } },
                 )
             }
             composable(Tab.Calendar.route) {
@@ -150,7 +152,7 @@ private fun MainShell(vm: AppViewModel, snackbar: SnackbarHostState) {
                 TasksScreen(onOpen = { nav.navigate(Routes.task(it, null)) }, onAdd = { nav.navigate(Routes.edit()) })
             }
             composable(Tab.Copilot.route) { CopilotScreen() }
-            composable(Tab.Settings.route) { SettingsScreen(onLogout = vm::logout) }
+            composable(Tab.Settings.route) { SettingsScreen(onLogout = vm::logout, onKitchen = { nav.navigate(Routes.KITCHEN) { launchSingleTop = true } }) }
             composable(
                 "task/{id}?date={date}",
                 arguments = listOf(navArgument("id") { type = NavType.StringType }, navArgument("date") { type = NavType.StringType; nullable = true; defaultValue = null }),
@@ -165,6 +167,9 @@ private fun MainShell(vm: AppViewModel, snackbar: SnackbarHostState) {
                 ),
             ) {
                 TaskEditorScreen(onDone = { nav.popBackStack() })
+            }
+            composable(Routes.KITCHEN) {
+                uk.georgehall.whenthefis.ui.kitchen.KitchenScreen(onBack = { nav.popBackStack() })
             }
             composable(Routes.NOTIFICATIONS) {
                 NotificationsScreen(onBack = { nav.popBackStack() }, onOpen = { id, date -> nav.navigate(Routes.task(id, date)) })
