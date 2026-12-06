@@ -69,7 +69,8 @@ private enum class Tab(val route: String, val label: String, val icon: ImageVect
 
 object Routes {
     fun task(id: String, date: String?) = "task/$id" + (date?.let { "?date=$it" } ?: "")
-    fun edit(id: String? = null, date: String? = null) = "edit?" + listOfNotNull(id?.let { "id=$it" }, date?.let { "date=$it" }).joinToString("&")
+    fun edit(id: String? = null, date: String? = null) =
+        listOfNotNull(id?.let { "id=$it" }, date?.let { "date=$it" }).joinToString("&").let { if (it.isEmpty()) "edit" else "edit?$it" }
     const val NOTIFICATIONS = "notifications"
 }
 
