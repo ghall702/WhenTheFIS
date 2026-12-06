@@ -59,13 +59,18 @@ fun DatePick(initial: LocalDate?, onDismiss: () -> Unit, onPicked: (LocalDate) -
 }
 
 @Composable
-fun TimePick(initial: String?, onDismiss: () -> Unit, onPicked: (String) -> Unit) {
+fun TimePick(initial: String?, onDismiss: () -> Unit, onClear: (() -> Unit)? = null, onPicked: (String) -> Unit) {
     val t = UkTime.parseTime(initial)
     val state = rememberTimePickerState(t?.hour ?: 9, t?.minute ?: 0, is24Hour = true)
     AlertDialog(
         onDismissRequest = onDismiss,
         confirmButton = { TextButton(onClick = { onPicked("%02d:%02d".format(state.hour, state.minute)); onDismiss() }) { Text("OK") } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+        dismissButton = {
+            Row {
+                if (onClear != null) TextButton(onClick = { onClear(); onDismiss() }) { Text("Turn off") }
+                TextButton(onClick = onDismiss) { Text("Cancel") }
+            }
+        },
         text = { TimePicker(state) },
     )
 }

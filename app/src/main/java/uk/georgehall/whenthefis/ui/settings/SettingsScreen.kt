@@ -1,0 +1,255 @@
+package uk.georgehall.whenthefis.ui.settings
+
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.NotificationsActive
+import androidx.compose.material.icons.rounded.PhoneAndroid
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import uk.georgehall.whenthefis.BuildConfig
+import uk.georgehall.whenthefis.ui.LocalSnackbar
+import uk.georgehall.whenthefis.ui.auth.fieldColours
+import uk.georgehall.whenthefis.ui.components.AuroraCard
+import uk.georgehall.whenthefis.ui.components.Avatar
+import uk.georgehall.whenthefis.ui.components.Chip
+import uk.georgehall.whenthefis.ui.components.GhostPillButton
+import uk.georgehall.whenthefis.ui.components.SectionHeader
+import uk.georgehall.whenthefis.ui.components.SelectPill
+import uk.georgehall.whenthefis.ui.components.TimePick
+import uk.georgehall.whenthefis.ui.theme.Aurora
+import uk.georgehall.whenthefis.ui.theme.PALETTE
+import uk.georgehall.whenthefis.ui.theme.colourFor
+
+@Composable
+fun SettingsScreen(onLogout: () -> Unit, vm: SettingsViewModel = hiltViewModel()) {
+    val ui by vm.ui.collectAsStateWithLifecycle()
+    val ctx = LocalContext.current
+    val snackbar = LocalSnackbar.current
+    var editName by remember { mutableStateOf(false) }
+    var pickTime by remember { mutableStateOf<Pair<String, String?>?>(null) }
+    var confirmLogout by remember { mutableStateOf(false) }
+    var serverEdit by remember { mutableStateOf(false) }
+    var osAllowed by remember {
+        mutableStateOf(Build.VERSION.SDK_INT < 33 || ContextCompat.checkSelfPermission(ctx, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED)
+    }
+    val notifPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { osAllowed = it }
+    LaunchedEffect(Unit) { vm.messages.collect { snackbar.showSnackbar(it) } }
+    LaunchedEffect(Unit) { if (!osAllowed && Build.VERSION.SDK_INT >= 33) notifPermission.launch(Manifest.permission.POST_NOTIFICATIONS) }
+
+    val p = ui.profile
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).statusBarsPadding().padding(horizontal = 16.dp)) {
+        Spacer(Modifier.height(12.dp))
+        Text("Settings", style = MaterialTheme.typography.headlineSmall)
+        Spacer(Modifier.height(12.dp))
+
+        AuroraCard(Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(16.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Avatar(p?.displayName ?: "?", p?.colour, 48)
+                    Spacer(Modifier.width(12.dp))
+                    Column(Modifier.weight(1f)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(p?.displayName ?: "…", style = MaterialTheme.typography.titleLarge)
+                            if (ui.isAdmin) { Spacer(Modifier.width(8.dp)); Chip("Admin", fg = Aurora.Violet) }
+                        }
+                        p?.email?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = Aurora.Muted) }
+                    }
+                    IconButton({ editName = true }) { Icon(Icons.Rounded.Edit, "Change name") }
+                }
+                Spacer(Modifier.height(12.dp))
+                Text("Your colour", style = MaterialTheme.typography.labelLarge, color = Aurora.Muted)
+                Spacer(Modifier.height(8.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    PALETTE.forEach { c ->
+                        Box(
+                            Modifier.size(34.dp).clip(CircleShape).background(colourFor(c)).clickable { vm.setColour(c) }
+                                .then(if (p?.colour == c) Modifier.border(3.dp, Color.White, CircleShape).border(5.dp, colourFor(c).copy(alpha = .4f), CircleShape) else Modifier),
+                            contentAlignment = Alignment.Center,
+                        ) { if (p?.colour == c) Icon(Icons.Rounded.Check, c, tint = Color.White, modifier = Modifier.size(18.dp)) }
+                    }
+                }
+            }
+        }
+
+        SectionHeader("Notifications")
+        if (!osAllowed) {
+            AuroraCard(Modifier.fillMaxWidth().padding(bottom = 10.dp), colour = Aurora.VioletWash, border = Aurora.VioletWash) {
+                Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Rounded.NotificationsActive, null, tint = Aurora.Violet)
+                    Spacer(Modifier.width(10.dp))
+                    Text("Notifications are off for this app on this phone.", Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+                    TextButton({ if (Build.VERSION.SDK_INT >= 33) notifPermission.launch(Manifest.permission.POST_NOTIFICATIONS) }) { Text("Allow") }
+                }
+            }
+        }
+        AuroraCard(Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(vertical = 4.dp)) {
+                Toggle("Reminders", "Push me when things are due", p?.notifyEnabled ?: true, vm::setNotify)
+                Divider()
+                Toggle("On this phone", "Turn off for a shared kitchen tablet", ui.remindersHere, vm::setRemindersHere)
+                Divider()
+                Toggle("Hand-overs", "Tell me when something is given to me", p?.notifyActivity ?: true, vm::setActivity)
+                Divider()
+                Toggle("Include 'either' tasks", "Remind me about tasks anyone can do", p?.includeEither ?: true, vm::setIncludeEither)
+                Divider()
+                TimeRow("Morning summary", p?.summaryTime) { pickTime = "summary_time" to p?.summaryTime }
+                Divider()
+                TimeRow("Evening check", p?.eveningCheckTime) { pickTime = "evening_check_time" to p?.eveningCheckTime }
+                Divider()
+                TimeRow("Quiet from", p?.quietStart) { pickTime = "quiet_start" to p?.quietStart }
+                Divider()
+                TimeRow("Quiet until", p?.quietEnd) { pickTime = "quiet_end" to p?.quietEnd }
+            }
+        }
+
+        SectionHeader("Home-screen widget")
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            SelectPill("My tasks", ui.widgetPerson == "me", { vm.setWidgetPerson("me") })
+            SelectPill("Shared", ui.widgetPerson == "shared", { vm.setWidgetPerson("shared") })
+            SelectPill("Everyone", ui.widgetPerson == "all", { vm.setWidgetPerson("all") })
+        }
+
+        SectionHeader("Devices", ui.devices.size)
+        if (ui.pushAvailable && ui.devices.none { it.id == ui.thisDeviceId }) {
+            GhostPillButton("Register this phone for push", vm::registerThisDevice, Modifier.fillMaxWidth().padding(bottom = 8.dp), icon = Icons.Rounded.PhoneAndroid)
+        }
+        if (!ui.pushAvailable) Text("Push isn't built into this copy of the app (no Firebase config).", style = MaterialTheme.typography.bodySmall, color = Aurora.Muted)
+        ui.devices.forEach { d ->
+            AuroraCard(Modifier.fillMaxWidth().padding(bottom = 8.dp)) {
+                Column(Modifier.padding(14.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Rounded.PhoneAndroid, null, tint = if (d.enabled) Aurora.Violet else Aurora.Muted)
+                        Spacer(Modifier.width(10.dp))
+                        Column(Modifier.weight(1f)) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(d.deviceName ?: "Android device", style = MaterialTheme.typography.titleSmall)
+                                if (d.id == ui.thisDeviceId) { Spacer(Modifier.width(6.dp)); Chip("This phone", fg = Aurora.Violet) }
+                            }
+                            Text(
+                                listOfNotNull(d.osVersion, d.appVersion?.let { "app $it" }, if (!d.enabled) "disabled" else null, if (!d.remindersEnabled) "sync only" else null).joinToString(" · "),
+                                style = MaterialTheme.typography.bodySmall, color = Aurora.Muted,
+                            )
+                            d.lastError?.takeIf { d.failureCount > 0 || !d.enabled }?.let { Text(it.take(120), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error, maxLines = 2) }
+                        }
+                        IconButton({ vm.remove(d) }) { Icon(Icons.Rounded.Delete, "Remove device", tint = Aurora.Muted) }
+                    }
+                    TextButton({ vm.test(d) }) { Text("Send test notification") }
+                }
+            }
+        }
+
+        SectionHeader("App")
+        AuroraCard(Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(16.dp)) {
+                Text("Version ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})", style = MaterialTheme.typography.bodyMedium)
+                Text("Server: ${ui.baseUrl}", style = MaterialTheme.typography.bodySmall, color = Aurora.Muted, modifier = Modifier.clickable { serverEdit = true })
+                Text("Dates follow UK time (Europe/London).", style = MaterialTheme.typography.bodySmall, color = Aurora.Muted)
+            }
+        }
+        Spacer(Modifier.height(16.dp))
+        GhostPillButton("Sign out", { confirmLogout = true }, Modifier.fillMaxWidth(), colour = MaterialTheme.colorScheme.error)
+        Spacer(Modifier.height(40.dp))
+    }
+
+    if (editName) {
+        var name by remember { mutableStateOf(p?.displayName.orEmpty()) }
+        AlertDialog(
+            onDismissRequest = { editName = false },
+            title = { Text("Your name") },
+            text = { OutlinedTextField(name, { name = it }, singleLine = true, shape = RoundedCornerShape(14.dp), colors = fieldColours()) },
+            confirmButton = { TextButton({ if (name.isNotBlank()) vm.setName(name); editName = false }) { Text("Save") } },
+            dismissButton = { TextButton({ editName = false }) { Text("Cancel") } },
+        )
+    }
+    if (serverEdit) {
+        var url by remember { mutableStateOf(ui.baseUrl) }
+        AlertDialog(
+            onDismissRequest = { serverEdit = false },
+            title = { Text("API server") },
+            text = { OutlinedTextField(url, { url = it }, singleLine = true, shape = RoundedCornerShape(14.dp), colors = fieldColours()) },
+            confirmButton = { TextButton({ vm.setBaseUrl(url); serverEdit = false }) { Text("Save") } },
+            dismissButton = { TextButton({ vm.setBaseUrl(BuildConfig.DEFAULT_BASE_URL); serverEdit = false }) { Text("Reset") } },
+        )
+    }
+    pickTime?.let { (field, current) ->
+        TimePick(current ?: if (field.startsWith("quiet_start")) "22:00" else if (field == "quiet_end") "07:00" else "08:00", { pickTime = null }, onClear = { vm.setTime(field, null) }) { vm.setTime(field, it) }
+    }
+    if (confirmLogout) AlertDialog(
+        onDismissRequest = { confirmLogout = false },
+        title = { Text("Sign out?") },
+        text = { Text("This phone will stop getting reminders until you sign in again.") },
+        confirmButton = { TextButton({ confirmLogout = false; onLogout() }) { Text("Sign out", color = MaterialTheme.colorScheme.error) } },
+        dismissButton = { TextButton({ confirmLogout = false }) { Text("Cancel") } },
+    )
+}
+
+@Composable
+private fun Divider() = HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = Aurora.Border.copy(alpha = .6f))
+
+@Composable
+private fun Toggle(title: String, sub: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+    Row(Modifier.fillMaxWidth().clickable { onChange(!checked) }.padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.titleSmall)
+            Text(sub, style = MaterialTheme.typography.bodySmall, color = Aurora.Muted)
+        }
+        Switch(checked, onChange, colors = SwitchDefaults.colors(checkedTrackColor = Aurora.Violet))
+    }
+}
+
+@Composable
+private fun TimeRow(title: String, value: String?, onClick: () -> Unit) {
+    Row(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(title, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
+        Text(value?.take(5) ?: "Off", style = MaterialTheme.typography.labelLarge, color = if (value != null) Aurora.Violet else Aurora.Muted)
+    }
+}
