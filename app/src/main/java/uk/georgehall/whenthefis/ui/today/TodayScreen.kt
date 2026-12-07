@@ -56,6 +56,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import uk.georgehall.whenthefis.core.UkTime
@@ -190,7 +191,7 @@ private fun Header(ui: TodayUi, isToday: Boolean, onNotifications: () -> Unit, o
                     IconButton(onClick = onPrev, modifier = Modifier.size(32.dp)) { Icon(Icons.AutoMirrored.Rounded.KeyboardArrowLeft, "Previous day", tint = Color.White) }
                     Column(Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).clickable(onClick = onPickDate).padding(horizontal = 6.dp, vertical = 2.dp)) {
                         Text(if (isToday) "Today" else UkTime.relative(ui.date), style = MaterialTheme.typography.labelLarge, color = Color.White.copy(alpha = .85f))
-                        Text(UkTime.longDate(ui.date), style = MaterialTheme.typography.titleLarge, color = Color.White, maxLines = 1, softWrap = false, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                        Text(UkTime.longDate(ui.date), style = MaterialTheme.typography.titleLarge.copy(fontSize = 21.sp, lineHeight = 25.sp), color = Color.White, maxLines = 2)
                     }
                     if (!isToday) Text("Today", color = Color.White, style = MaterialTheme.typography.labelLarge, modifier = Modifier.clip(CircleShape).background(Color.White.copy(alpha = .22f)).clickable(onClick = onToday).padding(horizontal = 12.dp, vertical = 6.dp))
                     IconButton(onClick = onNext, modifier = Modifier.size(32.dp)) { Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, "Next day", tint = Color.White) }

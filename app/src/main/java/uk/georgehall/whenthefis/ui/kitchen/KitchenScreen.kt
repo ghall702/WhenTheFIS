@@ -99,7 +99,7 @@ private const val TITLE_SP = 19f
 private const val META_SP = 13f
 private const val CARD_PAD_DP = 12f
 private const val CARD_GAP_DP = 8f
-private const val MIN_COL_DP = 190f
+private const val MIN_COL_DP = 150f
 
 /** Roughly how tall one job card is at this scale, used to say how many fit per column. */
 private fun cardHeightDp(scale: Float): Float =
@@ -320,7 +320,7 @@ private fun KitchenCard(s: Slot, scale: Float, overdue: Boolean, onToggle: (Slot
         Column(Modifier.weight(1f).alpha(if (s.completed) .6f else 1f)) {
             Text(
                 s.title, fontSize = (TITLE_SP * scale).sp, lineHeight = (TITLE_SP * scale * 1.2f).sp, fontWeight = FontWeight.SemiBold, color = Aurora.Ink,
-                textDecoration = if (s.completed) TextDecoration.LineThrough else null, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                textDecoration = if (s.completed) TextDecoration.LineThrough else null, maxLines = 3, overflow = TextOverflow.Ellipsis,
             )
             val meta = buildList {
                 if (overdue) add("Missed " + runCatching { UkTime.shortDate(UkTime.parse(s.dueDate)) }.getOrDefault(s.dueDate))

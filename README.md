@@ -1,46 +1,136 @@
-# When The F Is — Android
+<p align="center">
+  <img src="docs/hero.png" alt="When The F Is: the shared household and business checklist, with a Copilot" width="100%">
+</p>
 
-Native Android phone app for **When The F Is**, the shared household & business checklist.
-Kotlin · Jetpack Compose · Material 3 · Hilt · Room · Retrofit/OkHttp · WorkManager · FCM · Glance.
+<p align="center">
+  <a href="https://github.com/ghall702/WhenTheFIS/releases/latest/download/WhenTheFIs.apk">
+    <img src="docs/download.png" alt="Download When The F Is for Android (APK)" width="520">
+  </a>
+</p>
 
-## Install
+<p align="center">
+  <b>Android 8.0 or newer</b> · <a href="https://github.com/ghall702/WhenTheFIS/releases/latest">All releases</a> · <a href="#install-in-30-seconds">How to install</a>
+</p>
 
-Download `dist/WhenTheFIs.apk` on your phone (or the `WhenTheFIs-apk` artifact from the latest
-**Android APK** workflow run), open it and allow "Install unknown apps" for your browser/files app.
-Requires Android 8.0+.
+---
+
+## Install in 30 seconds
+
+1. On your phone, tap **Download for Android** above.
+2. Open the downloaded `WhenTheFIs.apk`.
+3. If Android asks, allow **Install unknown apps** for your browser, then tap **Install**.
+4. Sign in with your When The F Is account.
+
+Already installed? Install the new APK over the top. Your data and sign-in are kept.
+
+---
+
+## Screenshots
+
+<table>
+  <tr>
+    <td align="center"><img src="docs/screenshots/today.png" width="230"><br><b>Today</b><br><sub>Progress banner, person filters, swipe to tick or snooze</sub></td>
+    <td align="center"><img src="docs/screenshots/calendar.png" width="230"><br><b>Calendar</b><br><sub>Date strip with dots for busy days</sub></td>
+    <td align="center"><img src="docs/screenshots/tasks.png" width="230"><br><b>Tasks</b><br><sub>Every responsibility, search and filter</sub></td>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/screenshots/detail.png" width="230"><br><b>Task detail</b><br><sub>Tick, hand over or edit</sub></td>
+    <td align="center"><img src="docs/screenshots/copilot.png" width="230"><br><b>Copilot</b><br><sub>Talk, type or snap a photo of a bill</sub></td>
+    <td align="center"><img src="docs/screenshots/settings.png" width="230"><br><b>Settings</b><br><sub>Notifications, quiet hours, widgets</sub></td>
+  </tr>
+</table>
+
+### Kitchen display
+
+A full-screen board for a tablet on the wall: one column per person plus **Shared**.
+Missed jobs go at the top, then to-do, then done. Tap a job to tick it.
+
+<p align="center">
+  <img src="docs/screenshots/kitchen-landscape.png" width="760" alt="Kitchen display in landscape">
+</p>
+
+<table>
+  <tr>
+    <td align="center"><img src="docs/screenshots/kportrait.png" width="230"><br><b>Portrait</b><br><sub>Columns side by side when they fit; swipe or tap a name for the rest</sub></td>
+    <td align="center"><img src="docs/screenshots/kprefs.png" width="230"><br><b>Display preferences</b><br><sub>Six sizes, from XS to XXL, plus a "how many fit" hint</sub></td>
+    <td align="center"><img src="docs/screenshots/widget.png" width="230"><br><b>Home-screen widget</b><br><sub>Resizable, with a filter chip and refresh button</sub></td>
+  </tr>
+</table>
+
+---
 
 ## What's in it
 
-| Area | Details |
+| | |
 | --- | --- |
-| Sign-in | Login, create account (admin approval), forgot password. Tokens in encrypted storage; `401 token_expired` is refreshed automatically by an OkHttp `Authenticator`. Server URL can be overridden on the sign-in screen and in Settings. |
-| Today | Aurora banner with progress, day-by-day navigation, sticky filter chips (Me · Shared · each person · Everyone) with a `done/total` pill, Overdue / Today / Done / Coming up sections, pull to refresh. |
-| Gestures | Swipe right = done/undo (spring bounce + heavy haptic). Swipe left = snooze (15m/1h/3h) or hand over. Tap the circle to tick, tap the card to open. Snackbar Undo. |
-| Calendar | Horizontal date strip (−30 … +120 days) with per-day dots, filters, that day's occurrences. Uses `/range`, prefetched in 6-week windows. |
-| Tasks | Search, category filter, archived; detail screen (steps, notes, hand-overs, next 10 dates, tick per person for "Both" tasks); editor with UK recurrence (once, daily, days of week Mon-first, weekly, fortnightly, monthly, yearly, custom), due time, reminder, assignee type, waiting on, steps. |
-| Copilot | Animated aurora header, quick chips, Markdown replies, camera / photo library / PDF attachments (downscaled, base64 `dataUrl`), voice: tap to toggle or hold to talk (`SpeechRecognizer`, en-GB), optional read-aloud (TTS). |
-| Offline | Room cache hydrated from `/bootstrap`. Ticks and snoozes are applied instantly and queued in an outbox with their `Idempotency-Key`; WorkManager replays them when online. GETs use an HTTP cache, so `If-None-Match` / `304` is handled by OkHttp. |
-| Push | Data-only FCM: `reminder`/`snooze` (high priority, **Done** and **Snooze 15m** buttons that work without opening the app), `summary`/`evening`, `activity`, `test`, and silent `sync` (background `/bootstrap`). Taps deep-link to `whenthef://task/{id}?date=…`. |
-| Kitchen display | Full-screen board (kitchen icon on Today, or Settings) with a column per person plus Shared: missed jobs first, then to-do, then done. Tap a card to tick. Display preferences: six sizes (XS–XXL) that change how many jobs fit per column (it tells you roughly how many), show/hide done and missed jobs, keep screen awake. Laid out for landscape; in portrait the columns sit side by side when they fit, otherwise swipe or tap the name chips. Refresh button, plus auto-refresh every 5 minutes and rollover at midnight. Private categories are hidden. |
-| Widgets | Four resizable Glance widgets: **My tasks**, **Everyone's tasks** (grouped by person), **Shared jobs**, **Coming up**. Each adapts to its size (tiny = next job only), has its own filter chip (tap to cycle Me → Shared → Everyone → each person), a refresh button, and ticks from the home screen. Add them from the launcher or Settings → Home-screen widgets. |
-| Settings | Name & colour, reminders, hand-over alerts, morning summary, evening check, quiet hours, widget filter, registered devices with test push / remove, sign out. |
+| ✅ **Today** | Banner with progress and day-by-day navigation. Sticky filter chips (Me · Shared · each person) with a done/total pill. Overdue, Today, Done and Coming up sections. Pull to refresh. |
+| 👆 **Gestures** | Swipe right to tick or untick, with a spring bounce and haptics. Swipe left to snooze (15m / 1h / 3h) or hand over. Snackbar Undo. |
+| 📅 **Calendar** | Date strip from 30 days back to 120 days ahead, with dots for busy days. Filters and that day's jobs. |
+| 📋 **Tasks** | Search, categories and archive. Detail screen with steps, notes, hand-overs and the next 10 dates. Editor with UK-style repeats: daily, chosen days (Mon-first), weekly, fortnightly, monthly, yearly or custom. |
+| ✨ **Copilot** | Markdown replies. Camera, photo and PDF attachments. Voice: tap to talk or hold to talk. Optional read-aloud. |
+| 🍳 **Kitchen display** | Landscape-first wall board. Six sizes, show or hide done and missed jobs, keep the screen awake. Refresh button, auto-refresh every 5 minutes, rolls over at midnight. Private categories are hidden. |
+| 🏠 **Widgets** | **My tasks**, **Everyone's tasks**, **Shared jobs** and **Coming up**. All resizable, each with its own person filter, a refresh button, and ticking from the home screen. |
+| 🔔 **Push** | Reminders with **Done** and **Snooze 15m** buttons that work without opening the app. Morning summary, evening check, hand-over alerts. Silent background sync. |
+| 📶 **Offline** | Everything is cached. Ticks and snoozes apply instantly and are queued, then sent safely when you're back online. |
+| 🇬🇧 **UK dates** | Every date is worked out in `Europe/London`, never device time or UTC. |
 
-All task dates are computed in `Europe/London`, never device time or UTC.
+---
 
-## Building
+## How it's built
+
+Kotlin · Jetpack Compose · Material 3 · Hilt · Room · Retrofit / OkHttp · WorkManager · Firebase Cloud Messaging · Glance
+
+```mermaid
+flowchart LR
+    subgraph UI["UI (Compose)"]
+        T[Today] --- C[Calendar] --- K[Tasks] --- P[Copilot] --- S[Settings]
+        KD[Kitchen display]
+        W[Home-screen widgets]
+    end
+    subgraph Data
+        R[Repositories] --> DB[(Room cache<br/>+ outbox)]
+        R --> API[Retrofit / OkHttp<br/>ETag cache, token refresh]
+    end
+    UI --> R
+    W --> DB
+    API <--> SRV[(When The F Is API)]
+    FCM[Firebase push] --> N[Notifications<br/>Done / Snooze] --> R
+    WM[WorkManager] --> R
+```
+
+### Code layout
+
+```
+app/src/main/java/uk/georgehall/whenthefis/
+  core/         UK time helpers, encrypted session + preferences
+  data/remote/  Retrofit API, DTOs, headers, token refresh
+  data/local/   Room entities and DAO (cache + offline outbox)
+  data/repo/    Hub / Auth / Account repositories, tick/snooze actions
+  domain/       Models, person filters, task drafts
+  sync/         WorkManager workers and scheduling
+  push/         FCM service, notifications, Done/Snooze receiver
+  widget/       Glance home-screen widgets
+  ui/           Compose screens: today, calendar, tasks, copilot,
+                kitchen, settings, auth, notifications
+```
+
+---
+
+## For developers
+
+### Build
 
 ```bash
 ./gradlew :app:assembleRelease
 ```
 
-Output: `app/build/outputs/apk/release/app-release.apk` (minified, signed with the committed debug key so CI and local builds update each other).
+The APK lands in `app/build/outputs/apk/release/app-release.apk`. It is minified and signed with the committed debug key, so CI and local builds can update each other. A copy of the latest build is also kept at [`dist/WhenTheFIs.apk`](dist/WhenTheFIs.apk).
 
-### Firebase / push
+### Push (Firebase)
 
-Push needs `app/google-services.json` (package `uk.georgehall.whenthefis`). It is **gitignored** because
-this repository is public. Without it the app builds and works, minus push.
+Push needs `app/google-services.json` for package `uk.georgehall.whenthefis`. It is **gitignored** because this repository is public. Without it, the app builds and works but has no push.
 
-For CI, add a repository secret `GOOGLE_SERVICES_JSON_B64` containing the base64 of the file:
+For CI, add a repository secret `GOOGLE_SERVICES_JSON_B64` holding the base64 of the file:
 
 ```bash
 base64 -w0 app/google-services.json
@@ -50,19 +140,4 @@ base64 -w0 app/google-services.json
 
 ```bash
 ./gradlew :app:testDebugUnitTest
-```
-
-## Layout
-
-```
-app/src/main/java/uk/georgehall/whenthefis/
-  core/        UK time, encrypted session store
-  data/remote  Retrofit API, DTOs, headers + token refresh
-  data/local   Room entities, DAO (cache + outbox)
-  data/repo    Hub / Auth / Account repositories, slot actions
-  domain/      Models, person filter, task draft → TaskInput
-  sync/        WorkManager workers and scheduler
-  push/        FCM service, notifications, Done/Snooze receiver
-  widget/      Glance widget
-  ui/          Compose screens (today, calendar, tasks, copilot, settings, auth, notifications)
 ```
