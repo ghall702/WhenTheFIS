@@ -3,13 +3,13 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/ghall702/WhenTheFIS/releases/latest/download/WhenTheFIs.apk">
+  <a href="https://github.com/ghall702/WhenTheFIS/raw/claude/admiring-cerf-fzght3/dist/WhenTheFIs.apk">
     <img src="docs/download.png" alt="Download When The F Is for Android (APK)" width="520">
   </a>
 </p>
 
 <p align="center">
-  <b>Android 8.0 or newer</b> · <a href="https://github.com/ghall702/WhenTheFIS/releases/latest">All releases</a> · <a href="#install-in-30-seconds">How to install</a>
+  <b>Android 8.0 or newer</b> · <a href="#install-in-30-seconds">How to install</a>
 </p>
 
 ---
