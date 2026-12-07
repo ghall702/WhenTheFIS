@@ -24,7 +24,11 @@ class AccountRepository @Inject constructor(
     private val store: SessionStore,
     private val hub: HubRepository,
 ) {
-    suspend fun me(): Result<MeDto> = apiCall { api.me().data }
+    suspend fun me(): Result<MeDto> = apiCall { api.me().data.also { m -> m.profile?.let { store.kioskAccount = !it.inHousehold } } }
+
+    /** One-time signed-in link to the website's notification settings. Never cached: fetch on every tap. */
+    suspend fun notificationSettingsLink(): Result<uk.georgehall.whenthefis.data.remote.NotificationSettingsLinkDto> =
+        apiCall { api.notificationSettingsLink().data }
 
     /** PATCH /me. Pass JsonNull for a time to switch it off. */
     suspend fun updatePrefs(patch: JsonObject): Result<Unit> = apiCall { api.updateMe(patch); Unit }
@@ -39,7 +43,7 @@ class AccountRepository @Inject constructor(
                 deviceName = listOf(Build.MANUFACTURER.replaceFirstChar { it.uppercase() }, Build.MODEL).distinct().joinToString(" "),
                 appVersion = BuildConfig.VERSION_NAME,
                 osVersion = "Android ${Build.VERSION.RELEASE}",
-                remindersEnabled = store.remindersEnabled,
+                // Whether this device gets reminders is set on the website now; don't override it here.
             ),
             UUID.randomUUID().toString(),
         ).data

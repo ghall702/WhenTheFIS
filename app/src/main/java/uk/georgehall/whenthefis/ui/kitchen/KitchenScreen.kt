@@ -110,6 +110,8 @@ private fun cardHeightDp(scale: Float): Float =
 fun KitchenScreen(onBack: () -> Unit, vm: KitchenViewModel = hiltViewModel()) {
     val ui by vm.ui.collectAsStateWithLifecycle()
     val snackbar = LocalSnackbar.current
+    // Kitchen display: asks "Who did this?" before ticking either/person tasks.
+    val tick = uk.georgehall.whenthefis.ui.components.rememberTickGate(vm::toggle)
     var showPrefs by remember { mutableStateOf(false) }
     var columnHeightPx by remember { mutableIntStateOf(0) }
     val scale = ui.prefs.size.scale
@@ -129,7 +131,7 @@ fun KitchenScreen(onBack: () -> Unit, vm: KitchenViewModel = hiltViewModel()) {
             KitchenColumns(
                 ui, scale, showSwitcher,
                 modifier = Modifier.weight(1f).fillMaxWidth().onSizeChanged { columnHeightPx = it.height },
-                onToggle = vm::toggle,
+                onToggle = tick,
             )
         }
     }

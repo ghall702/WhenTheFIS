@@ -35,6 +35,9 @@ data class SettingsUi(
     val busy: Boolean = false,
     val autoUpdateCheck: Boolean = true,
     val autoUpdateDownload: Boolean = true,
+    val kioskAccount: Boolean = false,
+    val kioskOverride: Boolean = false,
+    val openingNotificationSettings: Boolean = false,
 )
 
 @HiltViewModel
@@ -46,7 +49,7 @@ class SettingsViewModel @Inject constructor(
     private val widgets: WidgetUpdater,
     val updater: uk.georgehall.whenthefis.update.AppUpdater,
 ) : ViewModel() {
-    private val _ui = MutableStateFlow(SettingsUi(isAdmin = store.current?.isAdmin == true, baseUrl = store.baseUrl, remindersHere = store.remindersEnabled, widgetPerson = store.widgetPerson, autoUpdateCheck = store.autoUpdateCheck, autoUpdateDownload = store.autoUpdateDownload))
+    private val _ui = MutableStateFlow(SettingsUi(isAdmin = store.current?.isAdmin == true, baseUrl = store.baseUrl, remindersHere = store.remindersEnabled, widgetPerson = store.widgetPerson, autoUpdateCheck = store.autoUpdateCheck, autoUpdateDownload = store.autoUpdateDownload, kioskAccount = store.kioskAccount, kioskOverride = store.kioskOverride))
     val ui = _ui.asStateFlow()
     private val events = Channel<String>(Channel.BUFFERED)
     val messages = events.receiveAsFlow()
@@ -100,6 +103,28 @@ class SettingsViewModel @Inject constructor(
         val id = store.serverDeviceId ?: return
         viewModelScope.launch { account.updateDevice(id, DevicePatch(remindersEnabled = on)).onFailure { events.send(it.userMessage) }; loadDevices() }
     }
+
+    /**
+     * "Notification settings": fetch a fresh one-time signed-in link every tap (never cached) and hand it to
+     * [open]; if that fails or the server says we're not signed in, open the plain page to sign in on the web.
+     */
+    fun openNotificationSettings(open: (String) -> Unit) {
+        if (_ui.value.openingNotificationSettings) return
+        _ui.update { it.copy(openingNotificationSettings = true) }
+        viewModelScope.launch {
+            val link = account.notificationSettingsLink().getOrNull()
+            open(link?.url?.takeIf { link.signedIn && it.isNotBlank() } ?: webNotificationsPage())
+            _ui.update { it.copy(openingNotificationSettings = false) }
+        }
+    }
+
+    /** https://<server>/notifications, following any server override. */
+    private fun webNotificationsPage(): String {
+        val u = android.net.Uri.parse(store.baseUrl)
+        return "${u.scheme ?: "https"}://${u.encodedAuthority ?: "whenthefis.george-hall.uk"}/notifications"
+    }
+
+    fun setKioskOverride(v: Boolean) { store.kioskOverride = v; _ui.update { it.copy(kioskOverride = v) } }
 
     fun checkForUpdate() { viewModelScope.launch { updater.check() } }
     fun installUpdate(m: uk.georgehall.whenthefis.update.UpdateManifest) { updater.undismiss(); viewModelScope.launch { updater.downloadAndInstall(m) } }

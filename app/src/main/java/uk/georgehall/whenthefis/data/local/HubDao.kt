@@ -37,8 +37,8 @@ interface HubDao {
     }
 
     /** Optimistic tick: every cached copy of this occurrence (it can appear on several boards). */
-    @Query("UPDATE slots SET completed = :done, pending = 1, status = CASE WHEN :done THEN 'done' ELSE :fallbackStatus END WHERE taskId = :taskId AND dueDate = :dueDate AND (:ownerId IS NULL OR ownerId = :ownerId)")
-    suspend fun markSlot(taskId: String, dueDate: String, ownerId: String?, done: Boolean, fallbackStatus: String)
+    @Query("UPDATE slots SET completed = :done, pending = 1, status = CASE WHEN :done THEN 'done' ELSE :fallbackStatus END, completedBy = CASE WHEN :done THEN COALESCE(:completedByName, completedBy) ELSE NULL END WHERE taskId = :taskId AND dueDate = :dueDate AND (:ownerId IS NULL OR ownerId = :ownerId)")
+    suspend fun markSlot(taskId: String, dueDate: String, ownerId: String?, done: Boolean, fallbackStatus: String, completedByName: String? = null)
 
     @Query("DELETE FROM slots WHERE boardDate < :before")
     suspend fun pruneBefore(before: String)

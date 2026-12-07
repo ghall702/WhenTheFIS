@@ -1,5 +1,10 @@
 package uk.georgehall.whenthefis.ui.settings
 
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.material.icons.automirrored.rounded.OpenInNew
+import android.provider.Settings
+import android.content.Intent
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.material.icons.rounded.Kitchen
 import android.Manifest
@@ -78,7 +83,6 @@ fun SettingsScreen(onLogout: () -> Unit, onKitchen: () -> Unit = {}, vm: Setting
     val ctx = LocalContext.current
     val snackbar = LocalSnackbar.current
     var editName by remember { mutableStateOf(false) }
-    var pickTime by remember { mutableStateOf<Pair<String, String?>?>(null) }
     var confirmLogout by remember { mutableStateOf(false) }
     var serverEdit by remember { mutableStateOf(false) }
     var osAllowed by remember {
@@ -136,21 +140,18 @@ fun SettingsScreen(onLogout: () -> Unit, onKitchen: () -> Unit = {}, vm: Setting
         }
         AuroraCard(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(vertical = 4.dp)) {
-                Toggle("Reminders", "Push me when things are due", p?.notifyEnabled ?: true, vm::setNotify)
+                LinkRow(
+                    "Notification settings",
+                    "Reminder times, quiet hours, summaries, hand-overs and devices. Opens the website.",
+                    Icons.AutoMirrored.Rounded.OpenInNew, busy = ui.openingNotificationSettings,
+                ) { vm.openNotificationSettings { url -> openInCustomTab(ctx, url) } }
                 Divider()
-                Toggle("On this phone", "Turn off for a shared kitchen tablet", ui.remindersHere, vm::setRemindersHere)
-                Divider()
-                Toggle("Hand-overs", "Tell me when something is given to me", p?.notifyActivity ?: true, vm::setActivity)
-                Divider()
-                Toggle("Include 'either' tasks", "Remind me about tasks anyone can do", p?.includeEither ?: true, vm::setIncludeEither)
-                Divider()
-                TimeRow("Morning summary", p?.summaryTime) { pickTime = "summary_time" to p?.summaryTime }
-                Divider()
-                TimeRow("Evening check", p?.eveningCheckTime) { pickTime = "evening_check_time" to p?.eveningCheckTime }
-                Divider()
-                TimeRow("Quiet from", p?.quietStart) { pickTime = "quiet_start" to p?.quietStart }
-                Divider()
-                TimeRow("Quiet until", p?.quietEnd) { pickTime = "quiet_end" to p?.quietEnd }
+                LinkRow("Sounds and pop-ups on this phone", "Android settings for Reminders, Summaries and Hand-overs", Icons.Rounded.Tune) {
+                    ctx.startActivity(
+                        Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, ctx.packageName)
+                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                    )
+                }
             }
         }
 
@@ -158,11 +159,20 @@ fun SettingsScreen(onLogout: () -> Unit, onKitchen: () -> Unit = {}, vm: Setting
         Text("A full-screen board with a column for each person and Shared. Great on a tablet on the wall.", style = MaterialTheme.typography.bodySmall, color = Aurora.Muted)
         Spacer(Modifier.height(8.dp))
         GhostPillButton("Open kitchen display", onKitchen, Modifier.fillMaxWidth(), icon = Icons.Rounded.Kitchen)
+        Spacer(Modifier.height(10.dp))
+        AuroraCard(Modifier.fillMaxWidth()) {
+            Toggle(
+                "Shared kitchen display",
+                if (ui.kioskAccount) "On for this shared account: ticking asks \"Who did this?\""
+                else "Ask \"Who did this?\" when ticking, for a tablet the whole household uses",
+                ui.kioskAccount || ui.kioskOverride,
+                { if (!ui.kioskAccount) vm.setKioskOverride(it) },
+            )
+        }
 
         SectionHeader("Home-screen widgets")
         Text("Add as many as you like and resize them. Tap a widget's filter chip to switch person, and ↻ to refresh.", style = MaterialTheme.typography.bodySmall, color = Aurora.Muted)
         Spacer(Modifier.height(8.dp))
-        val ctx = LocalContext.current
         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             listOf(
                 "My tasks" to uk.georgehall.whenthefis.widget.TodayWidgetReceiver::class.java,
@@ -282,9 +292,6 @@ fun SettingsScreen(onLogout: () -> Unit, onKitchen: () -> Unit = {}, vm: Setting
             dismissButton = { TextButton({ vm.setBaseUrl(BuildConfig.DEFAULT_BASE_URL); serverEdit = false }) { Text("Reset") } },
         )
     }
-    pickTime?.let { (field, current) ->
-        TimePick(current ?: if (field.startsWith("quiet_start")) "22:00" else if (field == "quiet_end") "07:00" else "08:00", { pickTime = null }, onClear = { vm.setTime(field, null) }) { vm.setTime(field, it) }
-    }
     if (confirmLogout) AlertDialog(
         onDismissRequest = { confirmLogout = false },
         title = { Text("Sign out?") },
@@ -309,9 +316,29 @@ private fun Toggle(title: String, sub: String, checked: Boolean, onChange: (Bool
 }
 
 @Composable
-private fun TimeRow(title: String, value: String?, onClick: () -> Unit) {
-    Row(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(title, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
-        Text(value?.take(5) ?: "Off", style = MaterialTheme.typography.labelLarge, color = if (value != null) Aurora.Violet else Aurora.Muted)
+private fun LinkRow(title: String, sub: String, icon: androidx.compose.ui.graphics.vector.ImageVector, busy: Boolean = false, onClick: () -> Unit) {
+    Row(Modifier.fillMaxWidth().clickable(enabled = !busy, onClick = onClick).padding(horizontal = 16.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.titleSmall)
+            Text(sub, style = MaterialTheme.typography.bodySmall, color = Aurora.Muted)
+        }
+        Spacer(Modifier.width(12.dp))
+        if (busy) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp, color = Aurora.Violet)
+        else Icon(icon, null, tint = Aurora.Violet)
+    }
+}
+
+/** Opens [url] in a Chrome Custom Tab in the app's colours, or the browser if no Custom Tabs provider exists. */
+private fun openInCustomTab(ctx: android.content.Context, url: String) {
+    val uri = android.net.Uri.parse(url)
+    runCatching {
+        androidx.browser.customtabs.CustomTabsIntent.Builder()
+            .setDefaultColorSchemeParams(
+                androidx.browser.customtabs.CustomTabColorSchemeParams.Builder().setToolbarColor(0xFF7C3AED.toInt()).build(),
+            )
+            .setShowTitle(true)
+            .build().launchUrl(ctx, uri)
+    }.onFailure {
+        runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, uri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
     }
 }

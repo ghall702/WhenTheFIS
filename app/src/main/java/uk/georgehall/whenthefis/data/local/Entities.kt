@@ -55,6 +55,10 @@ data class TaskEntity(
     val archived: Boolean,
     val steps: List<String>,
     val nextDue: String?,
+    /** JSON array of reminder offsets, or null for "use my notification settings". */
+    val reminderOffsets: String? = null,
+    val pauseFrom: String? = null,
+    val pauseUntil: String? = null,
 )
 
 @Entity(tableName = "people")
@@ -71,6 +75,8 @@ data class PendingOpEntity(
     val taskId: String,
     val dueDate: String,
     val profileId: String?,
+    /** For complete: the household person who actually did it (kitchen display). */
+    val completedBy: String? = null,
     val idempotencyKey: String,
     val createdAt: Long = System.currentTimeMillis(),
     val attempts: Int = 0,

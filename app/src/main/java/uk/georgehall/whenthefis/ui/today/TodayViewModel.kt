@@ -52,7 +52,8 @@ class TodayViewModel @Inject constructor(
     private val store: SessionStore,
 ) : ViewModel() {
     private val date = MutableStateFlow(UkTime.today())
-    private val filter = MutableStateFlow<PersonFilter>(PersonFilter.Me)
+    // The shared kitchen account has no tasks of its own, so it starts on everyone's.
+    private val filter = MutableStateFlow<PersonFilter>(if (store.isKiosk) PersonFilter.Everyone else PersonFilter.Me)
     private val status = MutableStateFlow(false to false) // refreshing, loadedOnce
 
     private val events = Channel<UiEvent>(Channel.BUFFERED)
@@ -91,9 +92,9 @@ class TodayViewModel @Inject constructor(
         viewModelScope.launch { hub.refreshBoard(d.toString()) }
     }
 
-    fun toggle(slot: Slot) {
+    fun toggle(slot: Slot, doneBy: Person? = null) {
         viewModelScope.launch {
-            actions.toggle(slot)
+            actions.toggle(slot, doneBy)
             if (!slot.completed) events.send(UiEvent.Message("Done · ${slot.title}", undo = slot.copy(completed = true)))
         }
     }

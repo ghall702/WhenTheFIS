@@ -36,14 +36,14 @@ Already installed? Install the new APK over the top. Your data and sign-in are k
   <tr>
     <td align="center"><img src="docs/screenshots/detail.png" width="230"><br><b>Task detail</b><br><sub>Tick, hand over or edit</sub></td>
     <td align="center"><img src="docs/screenshots/copilot.png" width="230"><br><b>Copilot</b><br><sub>Talk, type or snap a photo of a bill</sub></td>
-    <td align="center"><img src="docs/screenshots/settings.png" width="230"><br><b>Settings</b><br><sub>Notifications, quiet hours, widgets</sub></td>
+    <td align="center"><img src="docs/screenshots/settings.png" width="230"><br><b>Settings</b><br><sub>Notification settings, kitchen mode, updates</sub></td>
   </tr>
 </table>
 
 ### Kitchen display
 
 A full-screen board for a tablet on the wall: one column per person plus **Shared**.
-Missed jobs go at the top, then to-do, then done. Tap a job to tick it.
+Missed jobs go at the top, then to-do, then done. Tap a job to tick it: on the shared kitchen account it asks **Who did this?** first, so the right person gets the credit.
 
 <p align="center">
   <img src="docs/screenshots/kitchen-landscape.png" width="760" alt="Kitchen display in landscape">
@@ -68,9 +68,11 @@ Missed jobs go at the top, then to-do, then done. Tap a job to tick it.
 | 📅 **Calendar** | Date strip from 30 days back to 120 days ahead, with dots for busy days. Filters and that day's jobs. |
 | 📋 **Tasks** | Search, categories and archive. Detail screen with steps, notes, hand-overs and the next 10 dates. Editor with UK-style repeats: daily, chosen days (Mon-first), weekly, fortnightly, monthly, yearly or custom. |
 | ✨ **Copilot** | Markdown replies. Camera, photo and PDF attachments. Voice: tap to talk or hold to talk. Optional read-aloud. |
-| 🍳 **Kitchen display** | Landscape-first wall board. Six sizes, show or hide done and missed jobs, keep the screen awake. Refresh button, auto-refresh every 5 minutes, rolls over at midnight. Private categories are hidden. |
+| 🍳 **Kitchen display** | Landscape-first wall board. Six sizes, show or hide done and missed jobs, keep the screen awake. Refresh button, auto-refresh every 5 minutes, rolls over at midnight. Private categories are hidden. On the shared kitchen account (or with **Shared kitchen display** switched on), ticking asks **Who did this?** before anything is sent. |
 | 🏠 **Widgets** | **My tasks**, **Everyone's tasks**, **Shared jobs** and **Coming up**. All resizable, each with its own person filter, a refresh button, and ticking from the home screen. |
-| 🔔 **Push** | Reminders with **Done** and **Snooze 15m** buttons that work without opening the app. Morning summary, evening check, hand-over alerts. Silent background sync. |
+| 🔔 **Push** | The server decides what to send and when; the app shows it in one of three channels (Reminders, Summaries, Activity). Reminders have **Done** and **Snooze 15m** buttons that work without opening the app. **Settings → Notification settings** opens your settings on the website, already signed in. |
+| ⏰ **Reminder times** | Per task: use your usual settings, no reminder, or your own list (up to 10), such as 1 hour before, at the time, or 15 min after. |
+| ✏️ **Safe edits** | Editing a task sends only what you changed, so a repeat or assignee is never reset by accident. **Archive** keeps history; **Delete permanently** asks first. |
 | ⬆️ **Auto-updates** | From 1.2.0 the app keeps itself up to date: it checks GitHub daily (and when opened), pre-downloads on Wi-Fi, verifies the file, then installs with one tap. Settings → App updates has a **Check** button and on/off switches. |
 | 📶 **Offline** | Everything is cached. Ticks and snoozes apply instantly and are queued, then sent safely when you're back online. |
 | 🇬🇧 **UK dates** | Every date is worked out in `Europe/London`, never device time or UTC. |

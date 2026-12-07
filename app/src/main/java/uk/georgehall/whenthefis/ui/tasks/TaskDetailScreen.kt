@@ -63,6 +63,7 @@ import uk.georgehall.whenthefis.core.UkTime
 import uk.georgehall.whenthefis.data.local.TaskEntity
 import uk.georgehall.whenthefis.data.remote.TaskDto
 import uk.georgehall.whenthefis.data.remote.userMessage
+import uk.georgehall.whenthefis.data.repo.offsets
 import uk.georgehall.whenthefis.data.repo.HubRepository
 import uk.georgehall.whenthefis.data.repo.SlotActions
 import uk.georgehall.whenthefis.domain.Category
@@ -130,7 +131,7 @@ class TaskDetailViewModel @Inject constructor(
         }
     }
 
-    fun toggle(s: Slot) = viewModelScope.launch { actions.toggle(s) }
+    fun toggle(s: Slot, doneBy: uk.georgehall.whenthefis.domain.Person? = null) = viewModelScope.launch { actions.toggle(s, doneBy) }
     fun snooze(s: Slot) = viewModelScope.launch { actions.snooze(s, 15); events.send("Snoozed 15 minutes") }
     fun handOver(to: String, until: String?, perm: Boolean) = viewModelScope.launch {
         actions.handOver(id, to, date.value, until, perm, date.value).onSuccess { events.send("Handed over"); load() }.onFailure { events.send(it.userMessage) }
@@ -145,6 +146,8 @@ class TaskDetailViewModel @Inject constructor(
 fun TaskDetailScreen(onBack: () -> Unit, onEdit: (String) -> Unit, vm: TaskDetailViewModel = hiltViewModel()) {
     val ui by vm.ui.collectAsStateWithLifecycle()
     val snackbar = LocalSnackbar.current
+    // Kitchen display: asks "Who did this?" before ticking either/person tasks.
+    val tick = uk.georgehall.whenthefis.ui.components.rememberTickGate(vm::toggle)
     var menu by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf(false) }
     var handOver by remember { mutableStateOf(false) }
@@ -165,7 +168,7 @@ fun TaskDetailScreen(onBack: () -> Unit, onEdit: (String) -> Unit, vm: TaskDetai
                         DropdownMenu(menu, { menu = false }) {
                             DropdownMenuItem({ Text("Hand over…") }, { menu = false; handOver = true }, leadingIcon = { Icon(Icons.Rounded.SwapHoriz, null) })
                             DropdownMenuItem({ Text(if (t.archived) "Restore" else "Archive") }, { menu = false; vm.archive(!t.archived) }, leadingIcon = { Icon(if (t.archived) Icons.Rounded.Unarchive else Icons.Rounded.Archive, null) })
-                            DropdownMenuItem({ Text("Delete", color = MaterialTheme.colorScheme.error) }, { menu = false; confirmDelete = true }, leadingIcon = { Icon(Icons.Rounded.Delete, null, tint = MaterialTheme.colorScheme.error) })
+                            DropdownMenuItem({ Text("Delete permanently", color = MaterialTheme.colorScheme.error) }, { menu = false; confirmDelete = true }, leadingIcon = { Icon(Icons.Rounded.Delete, null, tint = MaterialTheme.colorScheme.error) })
                         }
                     }
                 },
@@ -203,7 +206,7 @@ fun TaskDetailScreen(onBack: () -> Unit, onEdit: (String) -> Unit, vm: TaskDetai
                 val sc = statusColours(s.status)
                 AuroraCard(Modifier.fillMaxWidth().padding(vertical = 4.dp), colour = sc.bg.takeIf { s.completed || s.status != uk.georgehall.whenthefis.domain.SlotStatus.Todo } ?: Aurora.Card) {
                     Row(Modifier.padding(horizontal = 8.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                        CheckCircle(s.completed, sc.fg, { vm.toggle(s) }, size = 34)
+                        CheckCircle(s.completed, sc.fg, { tick(s) }, size = 34)
                         Spacer(Modifier.width(8.dp))
                         Column(Modifier.weight(1f)) {
                             Text(if (s.completed) "Done" + (s.completedBy?.let { " by $it" } ?: "") else statusText(s.status), style = MaterialTheme.typography.titleSmall, color = if (s.completed) sc.fg else Aurora.Ink)
@@ -255,9 +258,17 @@ fun TaskDetailScreen(onBack: () -> Unit, onEdit: (String) -> Unit, vm: TaskDetai
                     upcoming.forEach { Chip(UkTime.relative(UkTime.parse(it)), fg = Aurora.Violet, bg = Aurora.VioletWash) }
                 }
             }
-            t.reminderMinutes?.takeIf { t.dueTime != null }?.let {
-                SectionHeader("Reminder")
-                Text(if (it == 0) "At the due time" else "$it minutes before", style = MaterialTheme.typography.bodyLarge)
+            if (t.dueTime != null) {
+                SectionHeader("Reminders")
+                val offsets = t.offsets()
+                Text(
+                    when {
+                        offsets == null -> "Your notification settings"
+                        offsets.isEmpty() -> "No reminder"
+                        else -> offsets.sorted().joinToString(" · ") { uk.georgehall.whenthefis.domain.TaskDraft.describeOffset(it) }
+                    },
+                    style = MaterialTheme.typography.bodyLarge,
+                )
             }
             Spacer(Modifier.height(20.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -271,9 +282,9 @@ fun TaskDetailScreen(onBack: () -> Unit, onEdit: (String) -> Unit, vm: TaskDetai
     if (handOver && t != null) HandOverSheet(t.title, ui.people, t.assigneeId, ui.date, { handOver = false }) { to, until, perm -> vm.handOver(to, until, perm); handOver = false }
     if (confirmDelete) AlertDialog(
         onDismissRequest = { confirmDelete = false },
-        title = { Text("Delete this responsibility?") },
-        text = { Text("This removes it and all its history for everyone. Archiving keeps the history.") },
-        confirmButton = { TextButton({ confirmDelete = false; vm.delete(onBack) }) { Text("Delete", color = MaterialTheme.colorScheme.error) } },
+        title = { Text("Delete permanently?") },
+        text = { Text("\"${t?.title.orEmpty()}\" and all of its completion history will be removed for everyone. This can't be undone.\n\nTo just hide it and keep the history, use Archive instead.") },
+        confirmButton = { TextButton({ confirmDelete = false; vm.delete(onBack) }) { Text("Delete permanently", color = MaterialTheme.colorScheme.error) } },
         dismissButton = { TextButton({ confirmDelete = false }) { Text("Cancel") } },
     )
 }

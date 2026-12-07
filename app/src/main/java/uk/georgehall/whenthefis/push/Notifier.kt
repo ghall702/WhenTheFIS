@@ -22,18 +22,31 @@ import androidx.compose.ui.graphics.toArgb
 import javax.inject.Inject
 import javax.inject.Singleton
 
-/** Data carried by every visible push (all values are strings on the wire). */
+/**
+ * Data carried by every visible push (payload v1; all values are strings on the wire). The server decides when
+ * a notification fires and what it says: the app shows title/body as sent, in the channel it names, and ignores
+ * anything it doesn't recognise. Later payload versions only add fields.
+ */
 data class PushPayload(
     val type: String,
-    val notificationId: String?,
+    val notificationId: String? = null,
     val title: String,
     val body: String,
-    val taskId: String?,
-    val dueDate: String?,
-    val profileId: String?,
-    val categoryColour: String?,
-    val deepLink: String?,
+    val taskId: String? = null,
+    val dueDate: String? = null,
+    val profileId: String? = null,
+    val categoryColour: String? = null,
+    val deepLink: String? = null,
+    val payloadVersion: String? = null,
+    /** task_reminder | summary | activity | other */
+    val category: String? = null,
+    /** reminders | summaries | activity */
+    val channel: String? = null,
+    val webUrl: String? = null,
+    val settingsUrl: String? = null,
 ) {
+    val isTaskReminder: Boolean get() = category == "task_reminder" || type == "reminder" || type == "snooze"
+
     companion object {
         fun from(d: Map<String, String>) = PushPayload(
             type = d["type"].orEmpty(),
@@ -45,15 +58,25 @@ data class PushPayload(
             profileId = d["profile_id"]?.ifBlank { null },
             categoryColour = d["category_colour"]?.ifBlank { null },
             deepLink = d["deep_link"]?.ifBlank { null },
+            payloadVersion = d["payload_version"]?.ifBlank { null },
+            category = d["category"]?.ifBlank { null },
+            channel = d["channel"]?.ifBlank { null },
+            webUrl = d["web_url"]?.ifBlank { null },
+            settingsUrl = d["settings_url"]?.ifBlank { null },
         )
     }
 }
 
 @Singleton
-class Notifier @Inject constructor(@ApplicationContext private val ctx: Context) {
+class Notifier @Inject constructor(
+    @ApplicationContext private val ctx: Context,
+    private val store: uk.georgehall.whenthefis.core.SessionStore,
+) {
     companion object {
         const val CH_REMINDERS = "reminders"
-        const val CH_SUMMARY = "summary"
+        const val CH_SUMMARIES = "summaries"
+        /** Channel id used before 1.2.0; removed at startup. */
+        private const val CH_SUMMARY_OLD = "summary"
         const val CH_ACTIVITY = "activity"
         const val CH_UPDATES = "updates"
         private const val UPDATE_NOTIF_ID = 0x5550
@@ -64,6 +87,12 @@ class Notifier @Inject constructor(@ApplicationContext private val ctx: Context)
         const val EXTRA_PROFILE = "profile_id"
         const val EXTRA_NOTIF_ID = "notif_id"
         const val EXTRA_SERVER_NOTIF = "server_notification_id"
+
+        /** The server names the channel; missing or unknown → reminders. */
+        fun channelFor(name: String?): String = when (name) {
+            CH_SUMMARIES, CH_ACTIVITY, CH_REMINDERS -> name
+            else -> CH_REMINDERS
+        }
     }
 
     fun createChannels() {
@@ -75,16 +104,17 @@ class Notifier @Inject constructor(@ApplicationContext private val ctx: Context)
             NotificationChannel(CH_REMINDERS, ctx.getString(R.string.channel_reminders), NotificationManager.IMPORTANCE_HIGH).apply {
                 description = ctx.getString(R.string.channel_reminders_desc); enableVibration(true); setSound(sound, attrs)
             },
-            NotificationChannel(CH_SUMMARY, ctx.getString(R.string.channel_summary), NotificationManager.IMPORTANCE_DEFAULT).apply {
+            NotificationChannel(CH_SUMMARIES, ctx.getString(R.string.channel_summary), NotificationManager.IMPORTANCE_DEFAULT).apply {
                 description = ctx.getString(R.string.channel_summary_desc)
             },
-            NotificationChannel(CH_ACTIVITY, ctx.getString(R.string.channel_activity), NotificationManager.IMPORTANCE_HIGH).apply {
-                description = ctx.getString(R.string.channel_activity_desc); setSound(sound, attrs)
+            NotificationChannel(CH_ACTIVITY, ctx.getString(R.string.channel_activity), NotificationManager.IMPORTANCE_DEFAULT).apply {
+                description = ctx.getString(R.string.channel_activity_desc)
             },
             NotificationChannel(CH_UPDATES, ctx.getString(R.string.channel_updates), NotificationManager.IMPORTANCE_DEFAULT).apply {
                 description = ctx.getString(R.string.channel_updates_desc)
             },
         ))
+        runCatching { nm.deleteNotificationChannel(CH_SUMMARY_OLD) }
     }
 
     fun canPost(): Boolean = Build.VERSION.SDK_INT < 33 ||
@@ -95,14 +125,16 @@ class Notifier @Inject constructor(@ApplicationContext private val ctx: Context)
 
     fun show(p: PushPayload) {
         if (!canPost()) return
-        val channel = when (p.type) {
-            "reminder", "snooze", "test" -> CH_REMINDERS
-            "activity" -> CH_ACTIVITY
-            else -> CH_SUMMARY
-        }
+        // Post to the channel the server names; anything missing or unknown goes to reminders.
+        val channel = channelFor(p.channel)
         val nid = idFor(p)
-        val link = p.deepLink ?: p.taskId?.let { "whenthef://task/$it?date=${p.dueDate.orEmpty()}" } ?: "whenthef://today"
-        val open = Intent(Intent.ACTION_VIEW, Uri.parse(link), ctx, MainActivity::class.java).apply {
+        val appLink = p.deepLink?.takeIf { it.startsWith("whenthef://") }
+            ?: p.taskId?.let { "whenthef://task/$it?date=${p.dueDate.orEmpty()}" }
+        val web = p.webUrl ?: p.deepLink?.takeIf { it.startsWith("https://") }
+        val open = if (appLink == null && web != null) {
+            // Nothing the app can open: fall back to the website.
+            Intent(Intent.ACTION_VIEW, Uri.parse(web)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        } else Intent(Intent.ACTION_VIEW, Uri.parse(appLink ?: "whenthef://today"), ctx, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP
             putExtra(EXTRA_SERVER_NOTIF, p.notificationId)
         }
@@ -114,11 +146,13 @@ class Notifier @Inject constructor(@ApplicationContext private val ctx: Context)
             .setAutoCancel(true)
             .setColor(colourFor(p.categoryColour).toArgb())
             .setContentIntent(PendingIntent.getActivity(ctx, nid, open, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE))
-            .setPriority(if (channel == CH_SUMMARY) NotificationCompat.PRIORITY_DEFAULT else NotificationCompat.PRIORITY_HIGH)
+            .setPriority(if (channel == CH_REMINDERS) NotificationCompat.PRIORITY_HIGH else NotificationCompat.PRIORITY_DEFAULT)
             .setCategory(if (channel == CH_REMINDERS) NotificationCompat.CATEGORY_REMINDER else NotificationCompat.CATEGORY_MESSAGE)
 
-        if ((p.type == "reminder" || p.type == "snooze") && p.taskId != null && p.dueDate != null) {
-            b.addAction(0, "Done", actionIntent(ACTION_DONE, p, nid))
+        if (p.isTaskReminder && p.taskId != null && p.dueDate != null) {
+            // On the shared kitchen account a one-tap Done can't say who did it, so only per-person ("both")
+            // reminders get Done there; for the rest, tapping the notification opens the task to tick it.
+            if (!store.isKiosk || p.profileId != null) b.addAction(0, "Done", actionIntent(ACTION_DONE, p, nid))
             b.addAction(0, "Snooze 15m", actionIntent(ACTION_SNOOZE, p, nid))
         }
         NotificationManagerCompat.from(ctx).notify(nid, b.build())

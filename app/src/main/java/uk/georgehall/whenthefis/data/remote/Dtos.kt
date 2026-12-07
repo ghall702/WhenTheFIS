@@ -77,6 +77,8 @@ data class PersonDto(
     @SerialName("display_name") val displayName: String = "",
     val colour: String = "slate",
     val email: String? = null,
+    /** false for shared accounts such as the kitchen display: never an assignee or a column. */
+    @SerialName("in_household") val inHousehold: Boolean = true,
 )
 
 @Serializable
@@ -127,6 +129,10 @@ data class TaskDto(
     @SerialName("due_time") val dueTime: String? = null,
     @SerialName("end_date") val endDate: String? = null,
     @SerialName("reminder_minutes") val reminderMinutes: Int? = null,
+    /** Minutes relative to due_time; null = the person's defaults, [] = none. Preferred over reminder_minutes. */
+    @SerialName("reminder_offsets") val reminderOffsets: List<Int>? = null,
+    @SerialName("pause_from") val pauseFrom: String? = null,
+    @SerialName("pause_until") val pauseUntil: String? = null,
     val kind: String = "task",
     val archived: Boolean = false,
     val steps: List<StepDto> = emptyList(),
@@ -203,6 +209,16 @@ data class BootstrapDto(
 data class CompleteRequest(
     @SerialName("due_date") val dueDate: String,
     @SerialName("profile_id") val profileId: String? = null,
+    /** Household person who actually did it (kitchen display); omitted = the signed-in account. */
+    @SerialName("completed_by") val completedBy: String? = null,
+)
+
+/** GET /me/notification-settings-link: one-time sign-in link to the website's notification settings. */
+@Serializable
+data class NotificationSettingsLinkDto(
+    val url: String? = null,
+    @SerialName("signed_in") val signedIn: Boolean = false,
+    @SerialName("expires_in_seconds") val expiresInSeconds: Int? = null,
 )
 
 @Serializable

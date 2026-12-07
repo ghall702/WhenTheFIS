@@ -76,7 +76,7 @@ object AppModule {
 
     @Provides @Singleton
     fun db(@ApplicationContext ctx: Context): HubDatabase =
-        Room.databaseBuilder(ctx, HubDatabase::class.java, "hub.db").fallbackToDestructiveMigration().build()
+        Room.databaseBuilder(ctx, HubDatabase::class.java, "hub.db").addMigrations(HubDatabase.MIGRATION_1_2).fallbackToDestructiveMigration().build()
 
     @Provides
     fun dao(db: HubDatabase): HubDao = db.dao()

@@ -127,7 +127,7 @@ class CalendarViewModel @Inject constructor(
         }
     }
 
-    fun toggle(s: Slot) = viewModelScope.launch { actions.toggle(s) }
+    fun toggle(s: Slot, doneBy: uk.georgehall.whenthefis.domain.Person? = null) = viewModelScope.launch { actions.toggle(s, doneBy) }
     fun snooze(s: Slot, m: Int) = viewModelScope.launch { actions.snooze(s, m) }
     fun handOver(s: Slot, to: String, until: String?, perm: Boolean) = viewModelScope.launch {
         actions.handOver(s.taskId, to, s.dueDate, until, perm, UkTime.todayIso()); load(force = true)
@@ -138,6 +138,8 @@ class CalendarViewModel @Inject constructor(
 fun CalendarScreen(onOpenTask: (Slot) -> Unit, onAdd: (String) -> Unit, vm: CalendarViewModel = hiltViewModel()) {
     val ui by vm.ui.collectAsStateWithLifecycle()
     val today = UkTime.today()
+    // Kitchen display: asks "Who did this?" before ticking either/person tasks.
+    val tick = uk.georgehall.whenthefis.ui.components.rememberTickGate(vm::toggle)
     val start = today.minusDays(DAYS_BACK)
     val dates = remember(today) { (0..DAYS_BACK + DAYS_AHEAD).map { start.plusDays(it) } }
     val stripState = rememberLazyListState(initialFirstVisibleItemIndex = (DAYS_BACK - 2).toInt())
@@ -186,7 +188,7 @@ fun CalendarScreen(onOpenTask: (Slot) -> Unit, onAdd: (String) -> Unit, vm: Cale
                     if (dayItems.isEmpty()) item { EmptyState("🗓️", "Nothing on", "No responsibilities due on this day.") }
                     items(dayItems, key = { it.key }) { s ->
                         TaskCard(
-                            s, onToggle = { vm.toggle(it) }, onOpen = onOpenTask,
+                            s, onToggle = tick, onOpen = onOpenTask,
                             onSwipeLeft = if (!s.completed && !ui.selected.isBefore(today)) ({ actionFor = it }) else null,
                             modifier = Modifier.padding(horizontal = 16.dp, vertical = 5.dp),
                         )

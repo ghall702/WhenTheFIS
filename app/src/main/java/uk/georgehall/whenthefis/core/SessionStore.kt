@@ -104,6 +104,18 @@ class SessionStore @Inject constructor(@ApplicationContext context: Context) {
         get() = prefs.getBoolean("tts_enabled", false)
         set(v) = prefs.edit { putBoolean("tts_enabled", v) }
 
+    // ---- Shared kitchen display ("Who did this?" when ticking) ----
+    private val _kiosk by lazy { kotlinx.coroutines.flow.MutableStateFlow(kioskAccount || kioskOverride) }
+    /** True on a shared account (in_household = false) or when "Shared kitchen display" is switched on. */
+    val kiosk: kotlinx.coroutines.flow.StateFlow<Boolean> get() = _kiosk
+    val isKiosk: Boolean get() = kioskAccount || kioskOverride
+    var kioskAccount: Boolean
+        get() = prefs.getBoolean("kiosk_account", false)
+        set(v) { prefs.edit { putBoolean("kiosk_account", v) }; _kiosk.value = v || kioskOverride }
+    var kioskOverride: Boolean
+        get() = prefs.getBoolean("kiosk_override", false)
+        set(v) { prefs.edit { putBoolean("kiosk_override", v) }; _kiosk.value = kioskAccount || v }
+
     // ---- App updates ----
     var autoUpdateCheck: Boolean
         get() = prefs.getBoolean("update_auto_check", true)

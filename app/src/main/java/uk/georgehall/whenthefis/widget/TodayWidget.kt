@@ -109,6 +109,7 @@ private data class WidgetData(
     val board: Board,
     val people: List<Person>,
     val lastSync: Long?,
+    val kiosk: Boolean,
 )
 
 /**
@@ -133,6 +134,7 @@ abstract class ChecklistWidget(private val kind: WidgetKind) : GlanceAppWidget()
             board = e.hub().observeBoard(UkTime.todayIso()).first(),
             people = e.hub().observePeople().first(),
             lastSync = e.hub().observeLastSync().first(),
+            kiosk = e.store().isKiosk,
         )
         provideContent { GlanceTheme { Content(data) } }
     }
@@ -224,13 +226,13 @@ abstract class ChecklistWidget(private val kind: WidgetKind) : GlanceAppWidget()
             Spacer(GlanceModifier.height(6.dp))
             when (kind) {
                 WidgetKind.Upcoming -> UpcomingList(board.upcoming, filter)
-                else -> TodayList(overdue, today, filter, d.people, wide = !narrow)
+                else -> TodayList(overdue, today, filter, d.people, wide = !narrow, kiosk = d.kiosk)
             }
         }
     }
 
     @Composable
-    private fun TodayList(overdue: List<Slot>, today: List<Slot>, filter: PersonFilter, people: List<Person>, wide: Boolean) {
+    private fun TodayList(overdue: List<Slot>, today: List<Slot>, filter: PersonFilter, people: List<Person>, wide: Boolean, kiosk: Boolean) {
         if (today.isEmpty() && overdue.isEmpty()) {
             Text("Nothing due today 🎉", style = TextStyle(color = FixedColor(Muted)))
             return
@@ -238,7 +240,7 @@ abstract class ChecklistWidget(private val kind: WidgetKind) : GlanceAppWidget()
         val showOwner = filter == PersonFilter.Everyone
         LazyColumn {
             if (overdue.isNotEmpty()) item(itemId = "h-missed".hashCode().toLong()) { GroupHeader("Missed") }
-            items(overdue, itemId = { ("o" + it.key).hashCode().toLong() }) { Item(it, isOverdue = true, showOwner = showOwner, wide = wide) }
+            items(overdue, itemId = { ("o" + it.key).hashCode().toLong() }) { Item(it, isOverdue = true, showOwner = showOwner, wide = wide, kiosk = kiosk) }
             if (filter == PersonFilter.Everyone) {
                 // Group by kitchen column: each person, then Shared.
                 val cols = people.map { it.id to it.name } + ("shared" to "Shared")
@@ -246,14 +248,14 @@ abstract class ChecklistWidget(private val kind: WidgetKind) : GlanceAppWidget()
                     val slots = today.filter { it.column == id }.sortedBy { it.completed }
                     if (slots.isNotEmpty()) {
                         item(itemId = ("h$id").hashCode().toLong()) { GroupHeader("$name · ${slots.count { it.completed }}/${slots.size}") }
-                        items(slots, itemId = { it.key.hashCode().toLong() }) { Item(it, isOverdue = false, showOwner = false, wide = wide) }
+                        items(slots, itemId = { it.key.hashCode().toLong() }) { Item(it, isOverdue = false, showOwner = false, wide = wide, kiosk = kiosk) }
                     }
                 }
                 val known = cols.map { it.first }.toSet()
                 val rest = today.filter { it.column !in known }
-                items(rest, itemId = { it.key.hashCode().toLong() }) { Item(it, isOverdue = false, showOwner = true, wide = wide) }
+                items(rest, itemId = { it.key.hashCode().toLong() }) { Item(it, isOverdue = false, showOwner = true, wide = wide, kiosk = kiosk) }
             } else {
-                items(today.sortedBy { it.completed }, itemId = { it.key.hashCode().toLong() }) { Item(it, isOverdue = false, showOwner = showOwner, wide = wide) }
+                items(today.sortedBy { it.completed }, itemId = { it.key.hashCode().toLong() }) { Item(it, isOverdue = false, showOwner = showOwner, wide = wide, kiosk = kiosk) }
             }
         }
     }
@@ -300,17 +302,20 @@ abstract class ChecklistWidget(private val kind: WidgetKind) : GlanceAppWidget()
     }
 
     @Composable
-    private fun Item(s: Slot, isOverdue: Boolean, showOwner: Boolean, wide: Boolean) {
+    private fun Item(s: Slot, isOverdue: Boolean, showOwner: Boolean, wide: Boolean, kiosk: Boolean) {
         val params = actionParametersOf(
             TickAction.Task to s.taskId, TickAction.Date to s.dueDate,
             TickAction.Profile to (s.profileIdForApi ?: ""), TickAction.Done to !s.completed,
+            TickAction.DoneBy to (if (kiosk && s.assigneeType == "both") s.ownerId.orEmpty() else ""),
         )
         Row(GlanceModifier.fillMaxWidth().padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(GlanceModifier.size(width = 4.dp, height = 22.dp).background(colourFor(s.categoryColour ?: s.ownerColour)).cornerRadius(2.dp)) {}
             Spacer(GlanceModifier.width(4.dp))
             CheckBox(
                 checked = s.completed,
-                onCheckedChange = actionRunCallback<TickAction>(params),
+                // Kitchen account: a widget can't ask "Who did this?", so ticking an either/person job opens it in the app.
+                onCheckedChange = if (kiosk && !s.completed && s.assigneeType != "both") openApp("whenthef://task/${s.taskId}?date=${s.dueDate}")
+                    else actionRunCallback<TickAction>(params),
                 text = buildString {
                     append(s.title)
                     s.dueTime?.let { append(" · ").append(it.take(5)) }
@@ -369,13 +374,15 @@ class TickAction : ActionCallback {
         val Date = ActionParameters.Key<String>("date")
         val Profile = ActionParameters.Key<String>("profile")
         val Done = ActionParameters.Key<Boolean>("done")
+        val DoneBy = ActionParameters.Key<String>("done_by")
     }
 
     override suspend fun onAction(context: Context, glanceId: GlanceId, parameters: ActionParameters) {
         val e = entry(context)
         val task = parameters[Task] ?: return
         val date = parameters[Date] ?: return
-        e.hub().setDone(task, date, parameters[Profile]?.ifBlank { null }, parameters[Done] ?: true)
+        val done = parameters[Done] ?: true
+        e.hub().setDone(task, date, parameters[Profile]?.ifBlank { null }, done, completedBy = parameters[DoneBy]?.ifBlank { null }?.takeIf { done })
         updateAllWidgets(context)
         if (!e.hub().flushOutbox()) e.sync().flushOutbox()
     }

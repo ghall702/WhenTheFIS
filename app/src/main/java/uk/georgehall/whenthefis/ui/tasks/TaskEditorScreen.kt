@@ -1,5 +1,9 @@
 package uk.georgehall.whenthefis.ui.tasks
 
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.material3.InputChipDefaults
+import androidx.compose.material3.InputChip
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -60,6 +64,7 @@ import uk.georgehall.whenthefis.core.UkTime
 import uk.georgehall.whenthefis.data.remote.userMessage
 import uk.georgehall.whenthefis.data.repo.HubRepository
 import uk.georgehall.whenthefis.data.repo.recurrence
+import uk.georgehall.whenthefis.data.repo.offsets
 import uk.georgehall.whenthefis.domain.Recurrence
 import uk.georgehall.whenthefis.domain.TaskDraft
 import uk.georgehall.whenthefis.ui.LocalSnackbar
@@ -87,14 +92,26 @@ class TaskEditorViewModel @Inject constructor(
     val saving = MutableStateFlow(false)
     val error = MutableStateFlow<String?>(null)
 
+    /** The task exactly as loaded: the PATCH sends only what differs from this. */
+    private var original: TaskDraft? = null
+    val loading = MutableStateFlow(id != null)
+
     init {
         if (id != null) viewModelScope.launch {
-            val t = hub.observeTask(id).first() ?: hub.task(id).getOrNull()?.let { hub.observeTask(id).first() }
-            if (t != null) _draft.value = TaskDraft(
-                id = t.id, title = t.title, notes = t.notes.orEmpty(), categoryId = t.categoryId, assigneeType = t.assigneeType,
-                assigneeId = t.assigneeId, waitingOnId = t.waitingOnId, recurrence = t.recurrence(), startDate = t.startDate,
-                dueTime = t.dueTime?.take(5), endDate = t.endDate, reminderMinutes = t.reminderMinutes, kind = t.kind, steps = t.steps,
-            )
+            // Prefer a fresh copy from the server so a stale cache can't be the baseline for the edit.
+            hub.task(id)
+            val t = hub.observeTask(id).first()
+            if (t != null) {
+                val d = TaskDraft(
+                    id = t.id, title = t.title, notes = t.notes.orEmpty(), categoryId = t.categoryId, assigneeType = t.assigneeType,
+                    assigneeId = t.assigneeId, waitingOnId = t.waitingOnId, recurrence = t.recurrence(), startDate = t.startDate,
+                    dueTime = t.dueTime?.take(5), endDate = t.endDate, reminderOffsets = t.offsets(), kind = t.kind, steps = t.steps,
+                    pauseFrom = t.pauseFrom, pauseUntil = t.pauseUntil,
+                )
+                original = d
+                _draft.value = d
+            }
+            loading.value = false
         }
     }
 
@@ -104,7 +121,7 @@ class TaskEditorViewModel @Inject constructor(
         if (saving.value) return
         viewModelScope.launch {
             saving.value = true; error.value = null
-            hub.saveTask(_draft.value)
+            hub.saveTask(_draft.value, original)
                 .onSuccess { hub.bootstrap(); onDone() }
                 .onFailure { error.value = it.userMessage }
             saving.value = false
@@ -116,7 +133,6 @@ private val KINDS = listOf("task" to "Task", "appointment" to "Appointment", "de
 private val REPEATS = listOf("none" to "Once", "daily" to "Daily", "weekdays" to "Days of week", "weekly" to "Weekly", "fortnightly" to "Fortnightly", "monthly" to "Monthly", "annual" to "Yearly", "custom" to "Custom")
 /** UK week starts on Monday; API day numbers are 0 = Sunday. */
 private val WEEK = listOf(1 to "Mon", 2 to "Tue", 3 to "Wed", 4 to "Thu", 5 to "Fri", 6 to "Sat", 0 to "Sun")
-private val REMINDERS = listOf(null to "None", 0 to "At time", 10 to "10m before", 30 to "30m before", 60 to "1h before", 120 to "2h before", 1440 to "Day before")
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -222,10 +238,8 @@ fun TaskEditorScreen(onDone: () -> Unit, vm: TaskEditorViewModel = hiltViewModel
 
             AnimatedVisibility(d.dueTime != null) {
                 Column {
-                    SectionHeader("Reminder")
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        REMINDERS.forEach { (m, l) -> SelectPill(l, d.reminderMinutes == m, { vm.edit { it.copy(reminderMinutes = m) } }) }
-                    }
+                    SectionHeader("Reminders")
+                    ReminderEditor(d.reminderOffsets, onChange = { v -> vm.edit { it.copy(reminderOffsets = v) } })
                 }
             }
 
@@ -268,5 +282,78 @@ fun TaskEditorScreen(onDone: () -> Unit, vm: TaskEditorViewModel = hiltViewModel
 
     if (pickStart) DatePick(UkTime.parse(d.startDate), { pickStart = false }) { v -> vm.edit { it.copy(startDate = v.toString()) } }
     if (pickEnd) DatePick(d.endDate?.let(UkTime::parse) ?: UkTime.parse(d.startDate).plusMonths(1), { pickEnd = false }) { v -> vm.edit { it.copy(endDate = v.toString()) } }
-    if (pickTime) TimePick(d.dueTime, { pickTime = false }) { v -> vm.edit { it.copy(dueTime = v, reminderMinutes = it.reminderMinutes ?: 0) } }
+    if (pickTime) TimePick(d.dueTime, { pickTime = false }) { v -> vm.edit { it.copy(dueTime = v) } }
+}
+
+/**
+ * Reminders for this task: the person's defaults from the website (null), none ([]), or a custom list of
+ * offsets: number + minutes/hours/days + before / at the time / after. Up to 10, within 7 days either side.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun ReminderEditor(offsets: List<Int>?, onChange: (List<Int>?) -> Unit) {
+    val mode = when { offsets == null -> 0; offsets.isEmpty() -> 1; else -> 2 }
+    var custom by remember { mutableStateOf(offsets?.takeIf { it.isNotEmpty() } ?: listOf(-15)) }
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        SelectPill("Use my notification settings", mode == 0, { onChange(null) })
+        SelectPill("No reminder", mode == 1, { onChange(emptyList()) })
+        SelectPill("Custom", mode == 2, { onChange(custom) })
+    }
+    if (mode != 2) {
+        Text(
+            if (mode == 0) "Uses the reminder times you set on the website." else "No reminders for this task.",
+            style = MaterialTheme.typography.bodySmall, color = Aurora.Muted, modifier = Modifier.padding(top = 6.dp, start = 4.dp),
+        )
+        return
+    }
+    val list = offsets.orEmpty().distinct().sorted()
+    Spacer(Modifier.height(10.dp))
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        list.forEach { o ->
+            InputChip(
+                selected = true,
+                onClick = { val next = list - o; custom = next.ifEmpty { custom }; onChange(next) },
+                label = { Text(TaskDraft.describeOffset(o)) },
+                trailingIcon = { Icon(Icons.Rounded.Close, "Remove", Modifier.size(16.dp)) },
+                colors = InputChipDefaults.inputChipColors(selectedContainerColor = Aurora.VioletWash, selectedLabelColor = Aurora.Violet, selectedTrailingIconColor = Aurora.Violet),
+            )
+        }
+    }
+    if (list.size >= TaskDraft.MAX_REMINDERS) {
+        Text("That's the maximum of ${TaskDraft.MAX_REMINDERS} reminders.", style = MaterialTheme.typography.bodySmall, color = Aurora.Muted, modifier = Modifier.padding(top = 6.dp))
+        return
+    }
+    // Add row: [number] [min | hours | days] [before | at the time | after] [Add]
+    var amount by remember { mutableStateOf("15") }
+    var unit by remember { mutableStateOf(1) }      // minutes per unit
+    var direction by remember { mutableStateOf(-1) } // -1 before, 0 at the time, 1 after
+    val units = listOf(1 to "min", 60 to "hours", 1440 to "days")
+    Spacer(Modifier.height(12.dp))
+    Text("Add a reminder", style = MaterialTheme.typography.labelLarge, color = Aurora.Muted)
+    Spacer(Modifier.height(6.dp))
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        SelectPill("Before", direction == -1, { direction = -1 })
+        SelectPill("At the time", direction == 0, { direction = 0 })
+        SelectPill("After", direction == 1, { direction = 1 })
+    }
+    if (direction != 0) {
+        Spacer(Modifier.height(8.dp))
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedTextField(
+                amount, { v -> amount = v.filter(Char::isDigit).take(5) },
+                modifier = Modifier.width(88.dp), singleLine = true, shape = RoundedCornerShape(14.dp),
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), colors = fieldColours(),
+            )
+            units.forEach { (m, l) -> SelectPill(l, unit == m, { unit = m }) }
+        }
+    }
+    val value = if (direction == 0) 0 else (amount.toIntOrNull() ?: 0) * unit * direction
+    val ok = (direction == 0 || (amount.toIntOrNull() ?: 0) > 0) && kotlin.math.abs(value) <= TaskDraft.MAX_OFFSET && value !in list
+    Spacer(Modifier.height(8.dp))
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        PillButton("Add ${if (ok) TaskDraft.describeOffset(value).replaceFirstChar { it.lowercase() } else "reminder"}", {
+            val next = (list + value).distinct().sorted(); custom = next; onChange(next)
+        }, enabled = ok)
+    }
+    if (kotlin.math.abs(value) > TaskDraft.MAX_OFFSET) Text("Reminders can be up to 7 days either side.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(top = 4.dp))
 }

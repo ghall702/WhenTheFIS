@@ -127,7 +127,7 @@ class KitchenViewModel @Inject constructor(
         }
     }
 
-    fun toggle(slot: Slot) { viewModelScope.launch { actions.toggle(slot) } }
+    fun toggle(slot: Slot, doneBy: uk.georgehall.whenthefis.domain.Person? = null) { viewModelScope.launch { actions.toggle(slot, doneBy) } }
     fun clearError() = status.update { it.first to null }
 
     fun setSize(s: KitchenSize) { store.kitchenSize = s.ordinal; prefs.update { it.copy(size = s) } }

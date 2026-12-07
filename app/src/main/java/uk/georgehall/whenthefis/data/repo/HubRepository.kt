@@ -1,5 +1,6 @@
 package uk.georgehall.whenthefis.data.repo
 
+import uk.georgehall.whenthefis.domain.withoutDuplicateEither
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlinx.serialization.json.Json
@@ -48,7 +49,7 @@ class HubRepository @Inject constructor(
     fun observeBoard(date: String): Flow<Board> = dao.observeBoard(date).map { it.toBoard(date) }
 
     fun observeRange(from: String, to: String): Flow<Map<String, List<Slot>>> =
-        dao.observeRange(from, to).map { rows -> rows.groupBy({ it.boardDate }, { it.toDomain() }) }
+        dao.observeRange(from, to).map { rows -> rows.groupBy({ it.boardDate }, { it.toDomain() }).mapValues { it.value.withoutDuplicateEither() } }
 
     fun observePeople(): Flow<List<Person>> = dao.observePeople().map { l -> l.map { it.toDomain() } }
     fun observeCategories(): Flow<List<Category>> = dao.observeCategories().map { l -> l.map { it.toDomain() } }
@@ -65,13 +66,17 @@ class HubRepository @Inject constructor(
         flushOutbox()
         val b = api.bootstrap(date).data
         dao.replaceReference(
-            b.people.mapIndexed { i, p -> p.toEntity(i) },
+            // Shared accounts (the kitchen display) are never assignees or columns.
+            b.people.filter { it.inHousehold }.mapIndexed { i, p -> p.toEntity(i) },
             b.categories.map { it.toEntity() },
             b.tasks.map { it.toEntity() },
         )
         saveBoard(b.today)
         dao.putMeta(MetaEntity(META_UNREAD, b.unreadNotifications.toString()))
-        b.me.profile?.let { dao.putMeta(MetaEntity(META_ME, json.encodeToString(ProfileDto.serializer(), it))) }
+        b.me.profile?.let {
+            dao.putMeta(MetaEntity(META_ME, json.encodeToString(ProfileDto.serializer(), it)))
+            store.kioskAccount = !it.inHousehold
+        }
         dao.putMeta(MetaEntity(META_LAST_SYNC, System.currentTimeMillis().toString()))
         dao.pruneBefore(UkTime.today().minusDays(45).toString())
     }
@@ -103,13 +108,13 @@ class HubRepository @Inject constructor(
 
     // ---------- Ticks (optimistic + outbox) ----------
     /** Ticks or unticks a slot locally at once; the network call happens in [flushOutbox]. */
-    suspend fun setDone(taskId: String, dueDate: String, profileId: String?, done: Boolean) {
-        dao.markSlot(taskId, dueDate, profileId, done, fallbackStatus = if (dueDate < UkTime.todayIso()) "overdue" else "todo")
+    suspend fun setDone(taskId: String, dueDate: String, profileId: String?, done: Boolean, completedBy: String? = null, completedByName: String? = null) {
+        dao.markSlot(taskId, dueDate, profileId, done, fallbackStatus = if (dueDate < UkTime.todayIso()) "overdue" else "todo", completedByName = completedByName)
         val last = dao.lastTickOp(taskId, dueDate, profileId)
         if (last != null && last.type == (if (done) "undo" else "complete")) {
             dao.removeOp(last.id) // tick + untick before syncing cancel out
         } else {
-            dao.enqueue(PendingOpEntity(type = if (done) "complete" else "undo", taskId = taskId, dueDate = dueDate, profileId = profileId, idempotencyKey = UUID.randomUUID().toString()))
+            dao.enqueue(PendingOpEntity(type = if (done) "complete" else "undo", taskId = taskId, dueDate = dueDate, profileId = profileId, completedBy = if (done) completedBy else null, idempotencyKey = UUID.randomUUID().toString()))
         }
     }
 
@@ -125,7 +130,7 @@ class HubRepository @Inject constructor(
         if (store.current == null) return true
         for (op in dao.pendingOps()) {
             val r = apiCall {
-                val body = CompleteRequest(op.dueDate, op.profileId)
+                val body = CompleteRequest(op.dueDate, op.profileId, op.completedBy.takeIf { op.type == "complete" })
                 when {
                     op.type == "complete" -> api.complete(op.taskId, body, op.idempotencyKey)
                     op.type == "undo" -> api.undo(op.taskId, body, op.idempotencyKey)
@@ -145,9 +150,17 @@ class HubRepository @Inject constructor(
         api.task(id).data.also { dao.upsertTask(it.toEntity()) }
     }
 
-    suspend fun saveTask(draft: TaskDraft): Result<TaskDto> = apiCall {
-        val body: JsonObject = draft.toJson()
-        val t = if (draft.id == null) api.createTask(body, UUID.randomUUID().toString()).data else api.updateTask(draft.id, body).data
+    /**
+     * Creates a task, or PATCHes only what changed since [original] (the task as it was loaded).
+     * Nothing changed → no request at all.
+     */
+    suspend fun saveTask(draft: TaskDraft, original: TaskDraft? = null): Result<TaskDto?> = apiCall {
+        val t = if (draft.id == null) api.createTask(draft.toJson(), UUID.randomUUID().toString()).data
+        else {
+            val patch: JsonObject = if (original != null) draft.toPatch(original) else draft.toJson()
+            if (patch.isEmpty()) return@apiCall null
+            api.updateTask(draft.id, patch).data
+        }
         // The create/patch response has no steps or next_due; fetch the full record.
         val full = runCatching { api.task(t.id).data }.getOrDefault(t)
         dao.upsertTask(full.toEntity())
@@ -160,9 +173,12 @@ class HubRepository @Inject constructor(
         if (archived) dao.deleteSlotsForTask(id)
     }
 
-    suspend fun deleteTask(id: String): Result<Unit> = apiCall {
-        api.deleteTask(id)
-        dao.deleteTask(id); dao.deleteSlotsForTask(id)
+    /** Permanent delete (history too). A 404 means it's already gone, so tidy up locally either way. */
+    suspend fun deleteTask(id: String): Result<Unit> {
+        val r = apiCall { api.deleteTask(id); Unit }
+        val gone = r.isSuccess || (r.exceptionOrNull() as? uk.georgehall.whenthefis.data.remote.ApiException)?.let { it.code == "not_found" || it.status == 404 } == true
+        if (gone) { dao.deleteTask(id); dao.deleteSlotsForTask(id); return Result.success(Unit) }
+        return r
     }
 
     suspend fun transfer(taskId: String, toId: String, fromDate: String?, untilDate: String?, permanent: Boolean): Result<Unit> = apiCall {

@@ -1,6 +1,7 @@
 package uk.georgehall.whenthefis.domain
 
 import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
@@ -8,7 +9,12 @@ import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
 import kotlinx.serialization.json.putJsonObject
 
-/** Editable form of a responsibility, serialised to the API's TaskInput. */
+/**
+ * Editable form of a responsibility.
+ *
+ * [reminderOffsets]: minutes relative to the due time (-60 = 1 hour before, 0 = at the time, 15 = 15 minutes
+ * after). null = use the person's default times from the website; empty = no reminders.
+ */
 data class TaskDraft(
     val id: String? = null,
     val title: String = "",
@@ -21,32 +27,90 @@ data class TaskDraft(
     val startDate: String,
     val dueTime: String? = null,
     val endDate: String? = null,
-    val reminderMinutes: Int? = null,
+    val reminderOffsets: List<Int>? = null,
     val kind: String = "task",
     val steps: List<String> = emptyList(),
+    val pauseFrom: String? = null,
+    val pauseUntil: String? = null,
 ) {
     val isValid get() = title.isNotBlank() && (assigneeType != "person" || assigneeId != null) &&
         (recurrence.type != "weekdays" || recurrence.days.isNotEmpty())
 
-    /** Explicit nulls so that clearing a field in the editor clears it on the server too. */
+    // ---- Normalised values, exactly as they would be sent ----
+    private val nTitle get() = title.trim()
+    private val nNotes get() = notes.trim().ifEmpty { null }
+    private val nAssigneeId get() = if (assigneeType == "person") assigneeId else null
+    private val nEndDate get() = if (recurrence.type == "none") null else endDate
+    private val nSteps get() = steps.map { it.trim() }.filter { it.isNotEmpty() }
+    private val nOffsets get() = reminderOffsets?.distinct()?.sorted()
+
+    private fun recurrenceJson(): JsonObject = buildJsonObject {
+        put("type", recurrence.type)
+        if (recurrence.type == "weekdays") putJsonArray("days") { recurrence.days.distinct().sorted().forEach { add(JsonPrimitive(it)) } }
+        if (recurrence.type == "custom") { put("interval", recurrence.interval); put("unit", recurrence.unit) }
+    }
+
+    private fun offsetsJson() = nOffsets?.let { l -> JsonArray(l.map { JsonPrimitive(it) }) } ?: JsonNull
+
+    /** Full body for POST /tasks (a new task). Explicit nulls; null reminder_offsets = the person's defaults. */
     fun toJson(): JsonObject = buildJsonObject {
-        put("title", title.trim())
-        put("notes", notes.trim().ifEmpty { null })
+        put("title", nTitle)
+        put("notes", nNotes)
         put("category_id", categoryId)
         put("assignee_type", assigneeType)
-        put("assignee_id", if (assigneeType == "person") assigneeId else null)
+        put("assignee_id", nAssigneeId)
         put("waiting_on_id", waitingOnId)
-        putJsonObject("recurrence") {
-            put("type", recurrence.type)
-            if (recurrence.type == "weekdays") putJsonArray("days") { recurrence.days.sorted().forEach { add(JsonPrimitive(it)) } }
-            if (recurrence.type == "custom") { put("interval", recurrence.interval); put("unit", recurrence.unit) }
-        }
+        put("recurrence", recurrenceJson())
         put("start_date", startDate)
         put("due_time", dueTime)
-        put("end_date", if (recurrence.type == "none") null else endDate)
-        put("reminder_minutes", if (dueTime == null) null else reminderMinutes)
+        put("end_date", nEndDate)
+        put("reminder_offsets", offsetsJson())
         put("kind", kind)
-        put("steps", JsonArray(steps.map { it.trim() }.filter { it.isNotEmpty() }.map { JsonPrimitive(it) }))
+        put("steps", JsonArray(nSteps.map { JsonPrimitive(it) }))
+        if (pauseFrom != null) put("pause_from", pauseFrom)
+        if (pauseUntil != null) put("pause_until", pauseUntil)
+    }
+
+    /**
+     * Body for PATCH /tasks/{id}: only the fields that differ from [original] (the task as loaded).
+     * The server keeps every omitted field, so an untouched repeat or assignee is never reset.
+     * A cleared optional value is sent as an explicit null.
+     */
+    fun toPatch(original: TaskDraft): JsonObject = buildJsonObject {
+        if (nTitle != original.nTitle) put("title", nTitle)
+        if (nNotes != original.nNotes) put("notes", nNotes)
+        if (categoryId != original.categoryId) put("category_id", categoryId)
+        if (assigneeType != original.assigneeType) {
+            put("assignee_type", assigneeType)
+            put("assignee_id", nAssigneeId)
+        } else if (nAssigneeId != original.nAssigneeId) put("assignee_id", nAssigneeId)
+        if (waitingOnId != original.waitingOnId) put("waiting_on_id", waitingOnId)
+        if (recurrenceJson() != original.recurrenceJson()) put("recurrence", recurrenceJson())
+        if (startDate != original.startDate) put("start_date", startDate)
+        if (dueTime != original.dueTime) put("due_time", dueTime)
+        if (nEndDate != original.nEndDate) put("end_date", nEndDate)
+        if (nOffsets != original.nOffsets) put("reminder_offsets", offsetsJson())
+        if (kind != original.kind) put("kind", kind)
+        if (nSteps != original.nSteps) put("steps", JsonArray(nSteps.map { JsonPrimitive(it) }))
+        if (pauseFrom != original.pauseFrom) put("pause_from", pauseFrom)
+        if (pauseUntil != original.pauseUntil) put("pause_until", pauseUntil)
+    }
+
+    companion object {
+        const val MAX_REMINDERS = 10
+        const val MAX_OFFSET = 10080 // 7 days, either side
+
+        /** "At the time", "15 min before", "1 hour after", "2 days before". */
+        fun describeOffset(minutes: Int): String {
+            if (minutes == 0) return "At the time"
+            val m = kotlin.math.abs(minutes)
+            val (n, unit) = when {
+                m % 1440 == 0 -> m / 1440 to "day"
+                m % 60 == 0 -> m / 60 to "hour"
+                else -> m to "min"
+            }
+            val label = if (unit == "min") "$n min" else "$n $unit${if (n == 1) "" else "s"}"
+            return "$label ${if (minutes < 0) "before" else "after"}"
+        }
     }
 }
-

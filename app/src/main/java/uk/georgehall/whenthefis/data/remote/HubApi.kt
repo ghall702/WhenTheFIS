@@ -35,6 +35,7 @@ interface HubApi {
     @GET("tasks/{id}") suspend fun task(@Path("id") id: String): Envelope<TaskDto>
     @POST("tasks") suspend fun createTask(@Body body: JsonObject, @Header("Idempotency-Key") key: String): Envelope<TaskDto>
     @PATCH("tasks/{id}") suspend fun updateTask(@Path("id") id: String, @Body body: JsonObject): Envelope<TaskDto>
+    @GET("me/notification-settings-link") suspend fun notificationSettingsLink(): Envelope<NotificationSettingsLinkDto>
     @DELETE("tasks/{id}") suspend fun deleteTask(@Path("id") id: String): Envelope<OkResponse>
     @POST("tasks/{id}/complete") suspend fun complete(@Path("id") id: String, @Body body: CompleteRequest, @Header("Idempotency-Key") key: String): Envelope<JsonObject>
     @POST("tasks/{id}/undo") suspend fun undo(@Path("id") id: String, @Body body: CompleteRequest, @Header("Idempotency-Key") key: String): Envelope<JsonObject>

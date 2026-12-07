@@ -24,7 +24,7 @@ class HubMessagingService : FirebaseMessagingService() {
         when (data["type"]) {
             "sync" -> sync.syncNow()
             null, "" -> message.notification?.let { n ->
-                notifier.show(PushPayload("summary", null, n.title ?: "When The F Is", n.body.orEmpty(), null, null, null, null, null))
+                notifier.show(PushPayload(type = "summary", title = n.title ?: "When The F Is", body = n.body.orEmpty(), channel = Notifier.CH_SUMMARIES))
             }
             else -> {
                 notifier.show(PushPayload.from(data))

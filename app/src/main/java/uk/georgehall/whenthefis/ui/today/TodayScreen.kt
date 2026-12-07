@@ -86,6 +86,8 @@ fun TodayScreen(
 ) {
     val ui by vm.ui.collectAsStateWithLifecycle()
     val snackbar = LocalSnackbar.current
+    // Kitchen display: asks "Who did this?" before ticking either/person tasks.
+    val tick = uk.georgehall.whenthefis.ui.components.rememberTickGate(vm::toggle)
     var actionFor by remember { mutableStateOf<Slot?>(null) }
     var handOverFor by remember { mutableStateOf<Slot?>(null) }
     var pickDate by remember { mutableStateOf(false) }
@@ -117,7 +119,7 @@ fun TodayScreen(
                 }
                 if (overdue.isNotEmpty()) {
                     item(key = "h-overdue") { SectionHeader("Overdue", overdue.size, statusColours(SlotStatus.Overdue).fg, Modifier.padding(horizontal = 16.dp)) }
-                    items(overdue, key = { "o-" + it.key }) { s -> Card(s, vm, onOpenTask) { actionFor = it } }
+                    items(overdue, key = { "o-" + it.key }) { s -> Card(s, tick, onOpenTask) { actionFor = it } }
                 }
                 item(key = "h-today") { SectionHeader(if (isToday) "Today" else UkTime.relative(ui.date), todo.size, modifier = Modifier.padding(horizontal = 16.dp)) }
                 if (todo.isEmpty()) item(key = "empty") {
@@ -125,15 +127,15 @@ fun TodayScreen(
                     else if (ui.board.total == 0) EmptyState("🌤️", "Nothing due", if (isToday) "A clear day. Add something, or enjoy it." else "Nothing scheduled for ${UkTime.shortDate(ui.date)}.")
                     else EmptyState("🎉", "All done!", "Every tick box ticked. Nice work.")
                 }
-                items(todo, key = { "t-" + it.key }) { s -> Card(s, vm, onOpenTask) { actionFor = it } }
+                items(todo, key = { "t-" + it.key }) { s -> Card(s, tick, onOpenTask) { actionFor = it } }
                 if (done.isNotEmpty()) {
                     item(key = "h-done") { SectionHeader("Done", done.size, statusColours(SlotStatus.Done).fg, Modifier.padding(horizontal = 16.dp)) }
-                    items(done, key = { "d-" + it.key }) { s -> Card(s, vm, onOpenTask) { actionFor = it } }
+                    items(done, key = { "d-" + it.key }) { s -> Card(s, tick, onOpenTask) { actionFor = it } }
                 }
                 val upcoming = ui.board.upcoming
                 if (isToday && upcoming.isNotEmpty()) {
                     item(key = "h-up") { SectionHeader("Coming up", upcoming.size, modifier = Modifier.padding(horizontal = 16.dp)) }
-                    items(upcoming, key = { "u-" + it.key }) { s -> Card(s, vm, onOpenTask, showDate = true, swipe = false) { actionFor = it } }
+                    items(upcoming, key = { "u-" + it.key }) { s -> Card(s, tick, onOpenTask, showDate = true, swipe = false) { actionFor = it } }
                 }
             }
         }
@@ -159,9 +161,9 @@ fun TodayScreen(
 }
 
 @Composable
-private fun Card(s: Slot, vm: TodayViewModel, onOpen: (Slot) -> Unit, showDate: Boolean = false, swipe: Boolean = true, onSwipeLeft: (Slot) -> Unit) {
+private fun Card(s: Slot, tick: (Slot) -> Unit, onOpen: (Slot) -> Unit, showDate: Boolean = false, swipe: Boolean = true, onSwipeLeft: (Slot) -> Unit) {
     TaskCard(
-        slot = s, onToggle = vm::toggle, onOpen = onOpen, onSwipeLeft = if (swipe && !s.completed) onSwipeLeft else null,
+        slot = s, onToggle = tick, onOpen = onOpen, onSwipeLeft = if (swipe && !s.completed) onSwipeLeft else null,
         showDate = showDate, modifier = Modifier.padding(horizontal = 16.dp, vertical = 5.dp).animateContentSize(),
     )
 }

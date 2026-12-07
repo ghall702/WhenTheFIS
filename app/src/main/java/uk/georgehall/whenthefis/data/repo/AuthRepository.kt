@@ -46,6 +46,7 @@ class AuthRepository @Inject constructor(
         runCatching { hub.flushOutbox() }
         apiCall { api.logout(LogoutRequest(store.serverDeviceId)) }
         store.clear()
+        store.kioskAccount = false
         hub.wipe()
         runCatching { cache.evictAll() }
     }

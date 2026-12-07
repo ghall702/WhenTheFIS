@@ -1,5 +1,6 @@
 package uk.georgehall.whenthefis.data.repo
 
+import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.json.Json
 import uk.georgehall.whenthefis.data.local.CategoryEntity
 import uk.georgehall.whenthefis.data.local.PersonEntity
@@ -23,6 +24,10 @@ fun SlotDto.toEntity(boardDate: String, section: String, position: Int) = SlotEn
 )
 
 fun PersonDto.toEntity(sort: Int) = PersonEntity(id, displayName, colour, sort)
+
+private val intList = kotlinx.serialization.builtins.ListSerializer(Int.serializer())
+fun encodeOffsets(l: List<Int>?): String? = l?.let { json.encodeToString(intList, it) }
+fun TaskEntity.offsets(): List<Int>? = reminderOffsets?.let { runCatching { json.decodeFromString(intList, it) }.getOrNull() }
 fun CategoryDto.toEntity() = CategoryEntity(id, name, colour, isPrivate, sort)
 
 fun TaskDto.toEntity() = TaskEntity(
@@ -31,6 +36,9 @@ fun TaskDto.toEntity() = TaskEntity(
     recurrenceText = recurrenceText ?: recurrence.toDomain().describe(), startDate = startDate, dueTime = dueTime,
     endDate = endDate, reminderMinutes = reminderMinutes, kind = kind, archived = archived,
     steps = steps.sortedBy { it.sort }.map { it.title }, nextDue = nextDue,
+    // Older servers only send reminder_minutes: that means a single "N minutes before".
+    reminderOffsets = encodeOffsets(reminderOffsets ?: reminderMinutes?.let { listOf(-it) }),
+    pauseFrom = pauseFrom, pauseUntil = pauseUntil,
 )
 
 fun RecurrenceDto.toDomain() = Recurrence(type, days.orEmpty(), interval ?: 1, unit ?: "week")

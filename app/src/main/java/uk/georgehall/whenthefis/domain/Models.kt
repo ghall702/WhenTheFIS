@@ -77,10 +77,22 @@ fun Board.filtered(f: PersonFilter, me: String?) = copy(
     upcoming = upcoming.filter { f.matches(it, me) },
 )
 
-fun SlotEntity.toDomain() = Slot(
-    key, taskId, title, dueDate, dueTime, kind, notes, column, ownerId, owner, ownerColour, assigneeType,
-    categoryId, categoryName, categoryColour, waitingOn, steps, recurrenceText, SlotStatus.of(status), completed, completedBy, pending,
-)
+/**
+ * "Either" tasks belong to the household, not a person: they only ever sit in the Shared column, never under
+ * someone's name, whatever owner the server attached.
+ */
+fun SlotEntity.toDomain(): Slot {
+    val either = assigneeType == "either"
+    return Slot(
+        key, taskId, title, dueDate, dueTime, kind, notes, if (either) "shared" else column, if (either) null else ownerId,
+        if (either) null else owner, ownerColour, assigneeType,
+        categoryId, categoryName, categoryColour, waitingOn, steps, recurrenceText, SlotStatus.of(status), completed, completedBy, pending,
+    )
+}
+
+/** One entry per "either" occurrence (it's done for everyone after one tick); other slots stay as they are. */
+fun List<Slot>.withoutDuplicateEither(): List<Slot> =
+    distinctBy { if (it.assigneeType == "either") "either|${it.taskId}|${it.dueDate}" else "slot|${it.key}" }
 
 fun PersonEntity.toDomain() = Person(id, displayName, colour)
 fun CategoryEntity.toDomain() = Category(id, name, colour, isPrivate)
@@ -89,9 +101,9 @@ fun List<SlotEntity>.toBoard(date: String): Board {
     val by = groupBy { it.section }
     return Board(
         date,
-        by["today"].orEmpty().sortedBy { it.position }.map { it.toDomain() },
-        by["overdue"].orEmpty().sortedBy { it.position }.map { it.toDomain() },
-        by["upcoming"].orEmpty().sortedBy { it.position }.map { it.toDomain() },
+        by["today"].orEmpty().sortedBy { it.position }.map { it.toDomain() }.withoutDuplicateEither(),
+        by["overdue"].orEmpty().sortedBy { it.position }.map { it.toDomain() }.withoutDuplicateEither(),
+        by["upcoming"].orEmpty().sortedBy { it.position }.map { it.toDomain() }.withoutDuplicateEither(),
     )
 }
 
