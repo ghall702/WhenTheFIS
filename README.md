@@ -71,6 +71,7 @@ Missed jobs go at the top, then to-do, then done. Tap a job to tick it.
 | 🍳 **Kitchen display** | Landscape-first wall board. Six sizes, show or hide done and missed jobs, keep the screen awake. Refresh button, auto-refresh every 5 minutes, rolls over at midnight. Private categories are hidden. |
 | 🏠 **Widgets** | **My tasks**, **Everyone's tasks**, **Shared jobs** and **Coming up**. All resizable, each with its own person filter, a refresh button, and ticking from the home screen. |
 | 🔔 **Push** | Reminders with **Done** and **Snooze 15m** buttons that work without opening the app. Morning summary, evening check, hand-over alerts. Silent background sync. |
+| ⬆️ **Auto-updates** | From 1.2.0 the app keeps itself up to date: it checks GitHub daily (and when opened), pre-downloads on Wi-Fi, verifies the file, then installs with one tap. Settings → App updates has a **Check** button and on/off switches. |
 | 📶 **Offline** | Everything is cached. Ticks and snoozes apply instantly and are queued, then sent safely when you're back online. |
 | 🇬🇧 **UK dates** | Every date is worked out in `Europe/London`, never device time or UTC. |
 
@@ -125,6 +126,22 @@ app/src/main/java/uk/georgehall/whenthefis/
 ```
 
 The APK lands in `app/build/outputs/apk/release/app-release.apk`. It is minified and signed with the committed debug key, so CI and local builds can update each other. A copy of the latest build is also kept at [`dist/WhenTheFIs.apk`](dist/WhenTheFIs.apk).
+
+### Releasing an update
+
+Installed copies (1.2.0 and later) update themselves from `dist/latest.json` on this branch.
+
+1. Bump `versionCode` (and `versionName`) in `app/build.gradle.kts`.
+2. Run the release script with the notes people will see:
+
+   ```bash
+   scripts/release.sh "Kitchen display remembers its size; faster sync"
+   ```
+
+   Add `--required` before the notes to make older versions update before they can carry on.
+3. Commit and push `dist/WhenTheFIs.apk`, `dist/latest.json` and `app/build.gradle.kts`.
+
+Phones see the update within a day, or straight away from **Settings → App updates → Check**. The app checks the download's SHA-256, package name, version and signing key before installing, so keep signing with the same key (`app/debug.keystore`).
 
 ### Push (Firebase)
 

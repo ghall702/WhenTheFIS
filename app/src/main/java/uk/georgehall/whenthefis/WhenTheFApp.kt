@@ -23,5 +23,6 @@ class WhenTheFApp : Application(), Configuration.Provider {
         super.onCreate()
         notifier.createChannels()
         if (store.current != null) sync.schedulePeriodic()
+        uk.georgehall.whenthefis.update.UpdateWorker.schedule(this)
     }
 }

@@ -104,6 +104,23 @@ class SessionStore @Inject constructor(@ApplicationContext context: Context) {
         get() = prefs.getBoolean("tts_enabled", false)
         set(v) = prefs.edit { putBoolean("tts_enabled", v) }
 
+    // ---- App updates ----
+    var autoUpdateCheck: Boolean
+        get() = prefs.getBoolean("update_auto_check", true)
+        set(v) = prefs.edit { putBoolean("update_auto_check", v) }
+    var autoUpdateDownload: Boolean
+        get() = prefs.getBoolean("update_auto_download", true)
+        set(v) = prefs.edit { putBoolean("update_auto_download", v) }
+    var lastUpdateCheck: Long
+        get() = prefs.getLong("update_last_check", 0L)
+        set(v) = prefs.edit { putLong("update_last_check", v) }
+    var dismissedUpdateCode: Int
+        get() = prefs.getInt("update_dismissed_code", 0)
+        set(v) = prefs.edit { putInt("update_dismissed_code", v) }
+    var notifiedUpdateCode: Int
+        get() = prefs.getInt("update_notified_code", 0)
+        set(v) = prefs.edit { putInt("update_notified_code", v) }
+
     // ---- Kitchen display preferences ----
     var kitchenSize: Int
         get() = prefs.getInt("kitchen_size", 2)

@@ -14,5 +14,7 @@
     <string name="channel_summary">Daily briefings</string>
     <string name="channel_summary_desc">Morning summary and evening check of what\'s left</string>
     <string name="channel_activity">Hand-overs</string>
+    <string name="channel_updates">App updates</string>
+    <string name="channel_updates_desc">When a new version of the app is ready to install</string>
     <string name="channel_activity_desc">When something is handed over or assigned to you</string>
 </resources>

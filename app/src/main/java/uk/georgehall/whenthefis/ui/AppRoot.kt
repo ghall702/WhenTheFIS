@@ -88,11 +88,14 @@ fun AppRoot(vm: AppViewModel) {
             else MainShell(vm, snackbar)
         }
     }
-    if (updateRequired) AlertDialog(
+    val updateState by vm.updateState.collectAsStateWithLifecycle()
+    uk.georgehall.whenthefis.ui.update.UpdateDialog(updateState, vm.updater, onInstall = vm::installUpdate, onLater = vm::dismissUpdate)
+    // Server says this build is too old but no newer APK was found (offline, or not published yet).
+    if (updateRequired && !vm.updater.shouldPrompt(updateState)) AlertDialog(
         onDismissRequest = {},
-        confirmButton = { TextButton(onClick = {}) { Text("OK") } },
+        confirmButton = { TextButton(onClick = vm::checkForUpdate) { Text("Check again") } },
         title = { Text("Update needed") },
-        text = { Text("This version of the app is too old for the server. Please install the latest APK.") },
+        text = { Text("This version of the app is too old for the server. Check for an update, or download the latest APK from GitHub.") },
     )
 }
 

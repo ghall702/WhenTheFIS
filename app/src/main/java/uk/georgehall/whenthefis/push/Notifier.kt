@@ -55,6 +55,8 @@ class Notifier @Inject constructor(@ApplicationContext private val ctx: Context)
         const val CH_REMINDERS = "reminders"
         const val CH_SUMMARY = "summary"
         const val CH_ACTIVITY = "activity"
+        const val CH_UPDATES = "updates"
+        private const val UPDATE_NOTIF_ID = 0x5550
         const val ACTION_DONE = "uk.georgehall.whenthefis.DONE"
         const val ACTION_SNOOZE = "uk.georgehall.whenthefis.SNOOZE"
         const val EXTRA_TASK = "task_id"
@@ -78,6 +80,9 @@ class Notifier @Inject constructor(@ApplicationContext private val ctx: Context)
             },
             NotificationChannel(CH_ACTIVITY, ctx.getString(R.string.channel_activity), NotificationManager.IMPORTANCE_HIGH).apply {
                 description = ctx.getString(R.string.channel_activity_desc); setSound(sound, attrs)
+            },
+            NotificationChannel(CH_UPDATES, ctx.getString(R.string.channel_updates), NotificationManager.IMPORTANCE_DEFAULT).apply {
+                description = ctx.getString(R.string.channel_updates_desc)
             },
         ))
     }
@@ -129,4 +134,36 @@ class Notifier @Inject constructor(@ApplicationContext private val ctx: Context)
     }
 
     fun cancel(nid: Int) = NotificationManagerCompat.from(ctx).cancel(nid)
+
+    /** "Update available" — tapping opens the app's update prompt. */
+    fun showUpdateAvailable(versionName: String, notes: String?, required: Boolean) {
+        if (!canPost()) return
+        val open = Intent(Intent.ACTION_VIEW, Uri.parse("whenthef://update"), ctx, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP
+        }
+        val text = notes?.lineSequence()?.firstOrNull { it.isNotBlank() }?.trim()?.removePrefix("- ") ?: "Tap to install the latest version."
+        val b = NotificationCompat.Builder(ctx, CH_UPDATES)
+            .setSmallIcon(R.drawable.ic_stat_tick)
+            .setContentTitle(if (required) "Update needed: $versionName" else "Update available: $versionName")
+            .setContentText(text)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(notes?.takeIf { it.isNotBlank() } ?: text))
+            .setColor(0xFF7C3AED.toInt())
+            .setAutoCancel(true)
+            .setContentIntent(PendingIntent.getActivity(ctx, UPDATE_NOTIF_ID, open, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE))
+        NotificationManagerCompat.from(ctx).notify(UPDATE_NOTIF_ID, b.build())
+    }
+
+    fun showUpdated(versionName: String) {
+        if (!canPost()) return
+        NotificationManagerCompat.from(ctx).cancel(UPDATE_NOTIF_ID)
+        val open = Intent(Intent.ACTION_VIEW, Uri.parse("whenthef://today"), ctx, MainActivity::class.java).apply { flags = Intent.FLAG_ACTIVITY_NEW_TASK }
+        NotificationManagerCompat.from(ctx).notify(UPDATE_NOTIF_ID, NotificationCompat.Builder(ctx, CH_UPDATES)
+            .setSmallIcon(R.drawable.ic_stat_tick)
+            .setContentTitle("Updated to $versionName")
+            .setContentText("When The F Is is up to date.")
+            .setColor(0xFF7C3AED.toInt())
+            .setAutoCancel(true)
+            .setContentIntent(PendingIntent.getActivity(ctx, UPDATE_NOTIF_ID + 1, open, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE))
+            .build())
+    }
 }

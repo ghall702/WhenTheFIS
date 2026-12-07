@@ -33,6 +33,8 @@ data class SettingsUi(
     val widgetPerson: String = "me",
     val baseUrl: String = "",
     val busy: Boolean = false,
+    val autoUpdateCheck: Boolean = true,
+    val autoUpdateDownload: Boolean = true,
 )
 
 @HiltViewModel
@@ -42,8 +44,9 @@ class SettingsViewModel @Inject constructor(
     private val store: SessionStore,
     private val tokens: PushTokens,
     private val widgets: WidgetUpdater,
+    val updater: uk.georgehall.whenthefis.update.AppUpdater,
 ) : ViewModel() {
-    private val _ui = MutableStateFlow(SettingsUi(isAdmin = store.current?.isAdmin == true, baseUrl = store.baseUrl, remindersHere = store.remindersEnabled, widgetPerson = store.widgetPerson))
+    private val _ui = MutableStateFlow(SettingsUi(isAdmin = store.current?.isAdmin == true, baseUrl = store.baseUrl, remindersHere = store.remindersEnabled, widgetPerson = store.widgetPerson, autoUpdateCheck = store.autoUpdateCheck, autoUpdateDownload = store.autoUpdateDownload))
     val ui = _ui.asStateFlow()
     private val events = Channel<String>(Channel.BUFFERED)
     val messages = events.receiveAsFlow()
@@ -97,6 +100,11 @@ class SettingsViewModel @Inject constructor(
         val id = store.serverDeviceId ?: return
         viewModelScope.launch { account.updateDevice(id, DevicePatch(remindersEnabled = on)).onFailure { events.send(it.userMessage) }; loadDevices() }
     }
+
+    fun checkForUpdate() { viewModelScope.launch { updater.check() } }
+    fun installUpdate(m: uk.georgehall.whenthefis.update.UpdateManifest) { updater.undismiss(); viewModelScope.launch { updater.downloadAndInstall(m) } }
+    fun setAutoUpdateCheck(v: Boolean) { store.autoUpdateCheck = v; _ui.update { it.copy(autoUpdateCheck = v) } }
+    fun setAutoUpdateDownload(v: Boolean) { store.autoUpdateDownload = v; _ui.update { it.copy(autoUpdateDownload = v) } }
 
     fun setWidgetPerson(p: String) {
         store.widgetPerson = p

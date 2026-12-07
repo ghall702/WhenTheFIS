@@ -64,6 +64,7 @@ import uk.georgehall.whenthefis.ui.components.AuroraCard
 import uk.georgehall.whenthefis.ui.components.Avatar
 import uk.georgehall.whenthefis.ui.components.Chip
 import uk.georgehall.whenthefis.ui.components.GhostPillButton
+import uk.georgehall.whenthefis.ui.components.PillButton
 import uk.georgehall.whenthefis.ui.components.SectionHeader
 import uk.georgehall.whenthefis.ui.components.SelectPill
 import uk.georgehall.whenthefis.ui.components.TimePick
@@ -211,6 +212,40 @@ fun SettingsScreen(onLogout: () -> Unit, onKitchen: () -> Unit = {}, vm: Setting
                     }
                     TextButton({ vm.test(d) }) { Text("Send test notification") }
                 }
+            }
+        }
+
+        SectionHeader("App updates")
+        val update by vm.updater.state.collectAsStateWithLifecycle()
+        AuroraCard(Modifier.fillMaxWidth()) {
+            Column {
+                Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Version ${BuildConfig.VERSION_NAME}", style = MaterialTheme.typography.titleSmall)
+                        Text(
+                            when (val u = update) {
+                                uk.georgehall.whenthefis.update.UpdateState.Checking -> "Checking…"
+                                uk.georgehall.whenthefis.update.UpdateState.UpToDate -> "You're up to date"
+                                is uk.georgehall.whenthefis.update.UpdateState.Available -> "Version ${u.manifest.versionName} is available"
+                                is uk.georgehall.whenthefis.update.UpdateState.Downloading -> "Downloading ${u.manifest.versionName}…" + (u.progress?.let { " ${(it * 100).toInt()}%" } ?: "")
+                                is uk.georgehall.whenthefis.update.UpdateState.NeedsPermission -> "Needs \"Install unknown apps\" permission"
+                                is uk.georgehall.whenthefis.update.UpdateState.Installing -> "Installing ${u.manifest.versionName}…"
+                                is uk.georgehall.whenthefis.update.UpdateState.Failed -> u.message
+                                else -> "Updates download from GitHub"
+                            },
+                            style = MaterialTheme.typography.bodySmall, color = Aurora.Muted,
+                        )
+                    }
+                    val available = (update as? uk.georgehall.whenthefis.update.UpdateState.Available)?.manifest
+                        ?: (update as? uk.georgehall.whenthefis.update.UpdateState.Failed)?.manifest
+                        ?: (update as? uk.georgehall.whenthefis.update.UpdateState.NeedsPermission)?.manifest
+                    if (available != null) PillButton("Update", { vm.installUpdate(available) })
+                    else GhostPillButton("Check", vm::checkForUpdate)
+                }
+                Divider()
+                Toggle("Check automatically", "Look for a new version every day and tell me", ui.autoUpdateCheck, vm::setAutoUpdateCheck)
+                Divider()
+                Toggle("Download on Wi-Fi", "Have the update ready so installing is instant", ui.autoUpdateDownload, vm::setAutoUpdateDownload)
             }
         }
 

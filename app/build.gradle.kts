@@ -19,9 +19,14 @@ android {
         applicationId = "uk.georgehall.whenthefis"
         minSdk = 26
         targetSdk = 35
-        versionCode = 2
-        versionName = "1.1.0"
+        versionCode = 3
+        versionName = "1.2.0"
         buildConfigField("String", "DEFAULT_BASE_URL", "\"https://whenthefis.george-hall.uk/api/public/v1/\"")
+        // Where the app looks for new versions (written by scripts/release.sh). Override with -PupdateManifestUrl=...
+        buildConfigField(
+            "String", "UPDATE_MANIFEST_URL",
+            "\"" + (project.findProperty("updateManifestUrl") as String? ?: "https://raw.githubusercontent.com/ghall702/WhenTheFIS/claude/admiring-cerf-fzght3/dist/latest.json") + "\"",
+        )
         buildConfigField("boolean", "HAS_FIREBASE", hasFirebaseConfig.toString())
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }

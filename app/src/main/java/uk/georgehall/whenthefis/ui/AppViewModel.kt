@@ -19,6 +19,9 @@ import uk.georgehall.whenthefis.data.repo.AuthRepository
 import uk.georgehall.whenthefis.data.repo.HubRepository
 import uk.georgehall.whenthefis.push.PushTokens
 import uk.georgehall.whenthefis.sync.SyncScheduler
+import uk.georgehall.whenthefis.update.AppUpdater
+import uk.georgehall.whenthefis.update.UpdateManifest
+import uk.georgehall.whenthefis.update.UpdateState
 import javax.inject.Inject
 
 /** Where a deep link (whenthef://task/{id}?date=...) should take the user. */
@@ -36,6 +39,7 @@ class AppViewModel @Inject constructor(
     private val account: AccountRepository,
     private val sync: SyncScheduler,
     private val tokens: PushTokens,
+    val updater: AppUpdater,
     events: AuthEvents,
 ) : ViewModel() {
     val signedIn: StateFlow<Boolean> = store.session.map { it != null }.stateIn(viewModelScope, SharingStarted.Eagerly, store.current != null)
@@ -58,12 +62,23 @@ class AppViewModel @Inject constructor(
         viewModelScope.launch {
             // Show cached data straight away; never block the splash on the network.
             _ready.value = true
-            auth.config().onSuccess { c -> _updateRequired.value = c.minAndroidVersion > BuildConfig.VERSION_CODE }
+            auth.config().onSuccess { c ->
+                _updateRequired.value = c.minAndroidVersion > BuildConfig.VERSION_CODE
+                // The server says this version is too old: look for the new APK straight away.
+                if (_updateRequired.value) { updater.undismiss(); updater.check() }
+            }
         }
         viewModelScope.launch { events.events.collect { _sessionExpired.value = true; hub.wipe() } }
     }
 
+    val updateState: StateFlow<UpdateState> = updater.state
+
     fun onForeground() {
+        viewModelScope.launch {
+            // Back from Android's "Install unknown apps" page? Carry on with the update.
+            updater.resumeAfterPermission()
+            if (store.autoUpdateCheck) updater.checkIfDue()
+        }
         if (store.current == null) return
         val now = System.currentTimeMillis()
         if (now - lastForegroundSync < 60_000) return
@@ -93,6 +108,7 @@ class AppViewModel @Inject constructor(
         _link.value = when (uri.host) {
             "task" -> uri.pathSegments.firstOrNull()?.let { Link.Task(it, uri.getQueryParameter("date")?.ifBlank { null }) } ?: Link.Today
             "notifications" -> Link.Notifications
+            "update" -> { updater.undismiss(); viewModelScope.launch { updater.check() }; null }
             else -> Link.Today
         }
     }
@@ -105,6 +121,10 @@ class AppViewModel @Inject constructor(
             sync.cancelAll()
         }
     }
+
+    fun installUpdate(m: UpdateManifest) { viewModelScope.launch { updater.downloadAndInstall(m) } }
+    fun dismissUpdate(m: UpdateManifest) = updater.dismiss(m)
+    fun checkForUpdate() { viewModelScope.launch { updater.check() } }
 
     fun dismissExpired() { _sessionExpired.value = false }
 }
