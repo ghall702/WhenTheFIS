@@ -15,6 +15,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.FormatListBulleted
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.CalendarMonth
+import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.AlertDialog
@@ -55,6 +56,7 @@ import uk.georgehall.whenthefis.ui.tasks.TaskDetailScreen
 import uk.georgehall.whenthefis.ui.tasks.TaskEditorScreen
 import uk.georgehall.whenthefis.ui.tasks.TasksScreen
 import uk.georgehall.whenthefis.ui.theme.Aurora
+import uk.georgehall.whenthefis.ui.theme.themedBackground
 import uk.georgehall.whenthefis.ui.today.TodayScreen
 
 val LocalSnackbar = staticCompositionLocalOf<SnackbarHostState> { error("no snackbar") }
@@ -62,6 +64,7 @@ val LocalSnackbar = staticCompositionLocalOf<SnackbarHostState> { error("no snac
 private enum class Tab(val route: String, val label: String, val icon: ImageVector) {
     Today("today", "Today", Icons.Rounded.CheckCircle),
     Calendar("calendar", "Calendar", Icons.Rounded.CalendarMonth),
+    GoodStuff("goodstuff", "Good Stuff", Icons.Rounded.Favorite),
     Tasks("tasks", "Tasks", Icons.AutoMirrored.Rounded.FormatListBulleted),
     Copilot("copilot", "Copilot", Icons.Rounded.AutoAwesome),
     Settings("settings", "Settings", Icons.Rounded.Settings),
@@ -71,8 +74,11 @@ object Routes {
     fun task(id: String, date: String?) = "task/$id" + (date?.let { "?date=$it" } ?: "")
     fun edit(id: String? = null, date: String? = null) =
         listOfNotNull(id?.let { "id=$it" }, date?.let { "date=$it" }).joinToString("&").let { if (it.isEmpty()) "edit" else "edit?$it" }
+    /** A new appointment already in The Good Stuff. */
+    const val NEW_GOOD_STUFF = "edit?good=1"
     const val NOTIFICATIONS = "notifications"
     const val KITCHEN = "kitchen"
+    const val SLIDESHOW = "slideshow"
 }
 
 @Composable
@@ -83,7 +89,7 @@ fun AppRoot(vm: AppViewModel) {
     val snackbar = remember { SnackbarHostState() }
 
     CompositionLocalProvider(LocalSnackbar provides snackbar) {
-        Box(Modifier.fillMaxSize().background(Aurora.Background)) {
+        Box(Modifier.fillMaxSize().themedBackground()) {
             if (!signedIn) AuthScreen(onSignedIn = vm::onSignedIn, expired = expired)
             else MainShell(vm, snackbar)
         }
@@ -105,7 +111,19 @@ private fun MainShell(vm: AppViewModel, snackbar: SnackbarHostState) {
     val entry by nav.currentBackStackEntryAsState()
     val route = entry?.destination?.route
     val showBar = Tab.entries.any { it.route == route }
+    // The Good Stuff tab only appears once the server says it's switched on.
+    val goodStuffOn by vm.goodStuffOn.collectAsStateWithLifecycle()
+    val tabs = Tab.entries.filter { it != Tab.GoodStuff || goodStuffOn }
     val link by vm.link.collectAsStateWithLifecycle()
+
+    // Android 13+ blocks every notification until the app asks. Ask once, as soon as someone is signed in,
+    // rather than waiting for them to find Settings.
+    val askNotifications = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.RequestPermission(),
+    ) { vm.onNotificationPermission(it) }
+    LaunchedEffect(Unit) {
+        if (vm.shouldAskNotificationPermission()) askNotifications.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+    }
 
     LaunchedEffect(link) {
         when (val l = link ?: return@LaunchedEffect) {
@@ -123,7 +141,7 @@ private fun MainShell(vm: AppViewModel, snackbar: SnackbarHostState) {
         bottomBar = {
             AnimatedVisibility(showBar, enter = slideInVertically { it } + fadeIn(), exit = slideOutVertically { it } + fadeOut()) {
                 NavigationBar(containerColor = Aurora.Card.copy(alpha = .97f), tonalElevation = 0.dp) {
-                    Tab.entries.forEach { t ->
+                    tabs.forEach { t ->
                         NavigationBarItem(
                             selected = route == t.route,
                             onClick = { nav.switchTab(t.route) },
@@ -139,7 +157,16 @@ private fun MainShell(vm: AppViewModel, snackbar: SnackbarHostState) {
             }
         },
     ) { padding ->
-        NavHost(nav, startDestination = Tab.Today.route, modifier = Modifier.fillMaxWidth().padding(padding)) {
+        val tabRoutes = remember { Tab.entries.map { it.route }.toSet() }
+        fun androidx.compose.animation.AnimatedContentTransitionScope<androidx.navigation.NavBackStackEntry>.betweenTabs() =
+            initialState.destination.route in tabRoutes && targetState.destination.route in tabRoutes
+        NavHost(
+            nav, startDestination = Tab.Today.route, modifier = Modifier.fillMaxWidth().padding(padding),
+            enterTransition = { if (betweenTabs()) uk.georgehall.whenthefis.ui.theme.Motion.tabEnter else uk.georgehall.whenthefis.ui.theme.Motion.push(this) },
+            exitTransition = { if (betweenTabs()) uk.georgehall.whenthefis.ui.theme.Motion.tabExit else uk.georgehall.whenthefis.ui.theme.Motion.pushExit(this) },
+            popEnterTransition = { if (betweenTabs()) uk.georgehall.whenthefis.ui.theme.Motion.tabEnter else uk.georgehall.whenthefis.ui.theme.Motion.pop(this) },
+            popExitTransition = { if (betweenTabs()) uk.georgehall.whenthefis.ui.theme.Motion.tabExit else uk.georgehall.whenthefis.ui.theme.Motion.popExit(this) },
+        ) {
             composable(Tab.Today.route) {
                 TodayScreen(
                     onOpenTask = { nav.navigate(Routes.task(it.taskId, it.dueDate)) },
@@ -151,11 +178,17 @@ private fun MainShell(vm: AppViewModel, snackbar: SnackbarHostState) {
             composable(Tab.Calendar.route) {
                 CalendarScreen(onOpenTask = { nav.navigate(Routes.task(it.taskId, it.dueDate)) }, onAdd = { nav.navigate(Routes.edit(date = it)) })
             }
+            composable(Tab.GoodStuff.route) {
+                uk.georgehall.whenthefis.ui.goodstuff.GoodStuffScreen(
+                    onOpenPlan = { id, date -> nav.navigate(Routes.task(id, date)) },
+                    onPlanSomething = { nav.navigate(Routes.NEW_GOOD_STUFF) },
+                )
+            }
             composable(Tab.Tasks.route) {
                 TasksScreen(onOpen = { nav.navigate(Routes.task(it, null)) }, onAdd = { nav.navigate(Routes.edit()) })
             }
             composable(Tab.Copilot.route) { CopilotScreen() }
-            composable(Tab.Settings.route) { SettingsScreen(onLogout = vm::logout, onKitchen = { nav.navigate(Routes.KITCHEN) { launchSingleTop = true } }) }
+            composable(Tab.Settings.route) { SettingsScreen(onLogout = vm::logout, onKitchen = { nav.navigate(Routes.KITCHEN) { launchSingleTop = true } }, onSlideshow = { nav.navigate(Routes.SLIDESHOW) }) }
             composable(
                 "task/{id}?date={date}",
                 arguments = listOf(navArgument("id") { type = NavType.StringType }, navArgument("date") { type = NavType.StringType; nullable = true; defaultValue = null }),
@@ -163,8 +196,9 @@ private fun MainShell(vm: AppViewModel, snackbar: SnackbarHostState) {
                 TaskDetailScreen(onBack = { nav.popBackStack() }, onEdit = { id -> nav.navigate(Routes.edit(id)) })
             }
             composable(
-                "edit?id={id}&date={date}",
+                "edit?id={id}&date={date}&good={good}",
                 arguments = listOf(
+                    navArgument("good") { type = NavType.StringType; nullable = true; defaultValue = null },
                     navArgument("id") { type = NavType.StringType; nullable = true; defaultValue = null },
                     navArgument("date") { type = NavType.StringType; nullable = true; defaultValue = null },
                 ),
@@ -174,6 +208,7 @@ private fun MainShell(vm: AppViewModel, snackbar: SnackbarHostState) {
             composable(Routes.KITCHEN) {
                 uk.georgehall.whenthefis.ui.kitchen.KitchenScreen(onBack = { nav.popBackStack() })
             }
+            composable(Routes.SLIDESHOW) { uk.georgehall.whenthefis.ui.slideshow.SlideshowScreen(onBack = { nav.popBackStack() }) }
             composable(Routes.NOTIFICATIONS) {
                 NotificationsScreen(onBack = { nav.popBackStack() }, onOpen = { id, date -> nav.navigate(Routes.task(id, date)) })
             }

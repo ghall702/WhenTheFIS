@@ -31,6 +31,7 @@ import androidx.compose.material.icons.automirrored.rounded.Notes
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.CloudUpload
 import androidx.compose.material.icons.rounded.Event
+import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.Flag
 import androidx.compose.material.icons.rounded.HourglassTop
 import androidx.compose.material.icons.rounded.Schedule
@@ -67,6 +68,11 @@ import uk.georgehall.whenthefis.domain.SlotStatus
 import uk.georgehall.whenthefis.ui.theme.Aurora
 import uk.georgehall.whenthefis.ui.theme.colourFor
 import uk.georgehall.whenthefis.ui.theme.statusColours
+import uk.georgehall.whenthefis.ui.theme.Themes
+import uk.georgehall.whenthefis.ui.theme.CardShape
+import uk.georgehall.whenthefis.ui.theme.DoneColour
+import uk.georgehall.whenthefis.ui.theme.themedCard
+import androidx.compose.ui.graphics.compositeOver
 
 /**
  * One tick box on the checklist. Swipe right to complete (or undo), swipe left for snooze / hand over.
@@ -112,7 +118,7 @@ fun TaskCard(
                 else -> Quad(Color.Transparent, Icons.Rounded.Check, "", Alignment.Center)
             }
             val iconScale by animateFloatAsState(if (reached) 1.25f else 0.9f, spring(Spring.DampingRatioMediumBouncy, Spring.StiffnessMedium), label = "icon")
-            Box(Modifier.fillMaxSize().clip(RoundedCornerShape(20.dp)).background(bg).padding(horizontal = 22.dp), contentAlignment = align) {
+            Box(Modifier.fillMaxSize().clip(CardShape).background(bg).padding(horizontal = 22.dp), contentAlignment = align) {
                 if (dir != SwipeToDismissBoxValue.Settled) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (dir == SwipeToDismissBoxValue.EndToStart) Text(label, color = Color.White, style = MaterialTheme.typography.labelLarge)
                     Icon(icon, null, tint = Color.White, modifier = Modifier.graphicsLayer { scaleX = iconScale; scaleY = iconScale })
@@ -137,19 +143,24 @@ private fun CardBody(slot: Slot, showDate: Boolean, onToggle: () -> Unit, onOpen
         bounce.snapTo(0.95f)
         bounce.animateTo(1f, spring(dampingRatio = 0.38f, stiffness = Spring.StiffnessMediumLow))
     }
-    val bg by animateColorAsState(if (slot.completed) sc.bg else if (slot.status == SlotStatus.Todo) Aurora.Card else sc.bg.copy(alpha = .55f).compositeOverWhite(), label = "bg")
+    val bg by animateColorAsState(if (slot.completed) sc.bg else if (slot.status == SlotStatus.Todo) Aurora.Card else sc.bg.copy(alpha = .55f).compositeOver(Aurora.Card), label = "bg")
     val accent = colourFor(slot.categoryColour ?: slot.ownerColour)
 
+    val theme = Themes.current
+    val shape = CardShape
+    val overdueEdge = slot.status == SlotStatus.Overdue && !slot.completed
     Surface(
-        shape = RoundedCornerShape(20.dp),
+        shape = shape,
         color = bg,
-        border = BorderStroke(1.dp, if (slot.status == SlotStatus.Overdue && !slot.completed) sc.fg.copy(alpha = .35f) else Aurora.Border),
-        modifier = Modifier.fillMaxWidth().graphicsLayer { scaleX = bounce.value; scaleY = bounce.value },
+        border = if (theme.borderWidth > 0.dp || overdueEdge) BorderStroke(maxOf(theme.borderWidth, 1.dp), if (overdueEdge) sc.fg.copy(alpha = .35f) else Aurora.Border) else null,
+        modifier = Modifier.fillMaxWidth().graphicsLayer { scaleX = bounce.value; scaleY = bounce.value }.themedCard(shape),
     ) {
         Row(Modifier.clickable(onClick = onOpen).padding(start = 0.dp, end = 14.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.width(5.dp).height(64.dp).background(accent.copy(alpha = if (slot.completed) .35f else 1f)))
             Spacer(Modifier.width(10.dp))
-            CheckCircle(slot.completed, sc.fg, onToggle)
+            if (slot.isGoodStuff) Box(Modifier.size(30.dp), contentAlignment = Alignment.Center) {
+                Icon(androidx.compose.material.icons.Icons.Rounded.Favorite, "The Good Stuff", tint = Aurora.Violet, modifier = Modifier.size(24.dp))
+            } else CheckCircle(slot.completed, sc.fg, onToggle)
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f).padding(vertical = 12.dp)) {
                 Text(
@@ -162,7 +173,7 @@ private fun CardBody(slot: Slot, showDate: Boolean, onToggle: () -> Unit, onOpen
                     if (showDate) MetaText(UkTime.relative(UkTime.parse(slot.dueDate)), Icons.Rounded.Event)
                     slot.dueTime?.let { MetaText(it.take(5), Icons.Rounded.Schedule) }
                     when (slot.kind) {
-                        "appointment" -> MetaText("Appt", Icons.Rounded.Event)
+                        "appointment" -> MetaText(if (slot.isGoodStuff) "Good Stuff" else "Appt", Icons.Rounded.Event)
                         "deadline" -> MetaText("Deadline", Icons.Rounded.Flag)
                     }
                     slot.owner?.let { Chip(it, slot.ownerColour) }
@@ -208,10 +219,14 @@ private fun MetaText(text: String, icon: androidx.compose.ui.graphics.vector.Ima
     }
 }
 
+/** Round tick boxes, except in the square-cornered themes. */
+private val CheckShape: androidx.compose.ui.graphics.Shape get() = if (Themes.current.radius < 4.dp) RoundedCornerShape(3.dp) else CircleShape
+
 @Composable
 fun CheckCircle(checked: Boolean, colour: Color, onClick: () -> Unit, size: Int = 30) {
     val haptics = rememberHaptics()
-    val fill by animateColorAsState(if (checked) Color(0xFF22A06B) else Color.Transparent, label = "fill")
+    val done = DoneColour
+    val fill by animateColorAsState(if (checked) done else Color.Transparent, label = "fill")
     Box(
         Modifier.size(44.dp).clip(CircleShape).clickable {
             if (checked) haptics.undo() else haptics.complete()
@@ -220,12 +235,12 @@ fun CheckCircle(checked: Boolean, colour: Color, onClick: () -> Unit, size: Int 
         contentAlignment = Alignment.Center,
     ) {
         Box(
-            Modifier.size(size.dp).clip(CircleShape).background(fill)
-                .border(2.dp, if (checked) Color(0xFF22A06B) else colour.copy(alpha = .45f).takeIf { colour != Aurora.Muted } ?: Color(0xFFC9C6D6), CircleShape),
+            Modifier.size(size.dp).clip(CheckShape).background(fill)
+                .border(2.dp, if (checked) done else colour.copy(alpha = .45f).takeIf { colour != Aurora.Muted } ?: Aurora.Muted.copy(alpha = .45f), CheckShape),
             contentAlignment = Alignment.Center,
         ) {
             AnimatedVisibility(checked, enter = scaleIn(spring(dampingRatio = 0.35f, stiffness = Spring.StiffnessMedium)), exit = scaleOut()) {
-                Icon(Icons.Rounded.Check, null, tint = Color.White, modifier = Modifier.size((size - 10).dp))
+                Icon(Icons.Rounded.Check, null, tint = uk.georgehall.whenthefis.ui.theme.OnStrong, modifier = Modifier.size((size - 10).dp))
             }
         }
     }

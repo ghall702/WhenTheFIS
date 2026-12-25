@@ -1,6 +1,7 @@
 package uk.georgehall.whenthefis.ui.tasks
 
 import androidx.compose.foundation.layout.Arrangement
+import uk.georgehall.whenthefis.ui.theme.motionItem
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -111,11 +112,11 @@ fun TasksScreen(onOpen: (String) -> Unit, onAdd: () -> Unit, vm: TasksViewModel 
             PullToRefreshBox(refreshing, onRefresh = { vm.refresh() }, modifier = Modifier.fillMaxSize()) {
                 LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 100.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     if (list.isEmpty()) item { EmptyState("📋", if (query.isBlank()) "No responsibilities yet" else "No matches", "Tap + to add one.") }
-                    items(list, key = { it.id }) { t -> TaskRow(t, ui) { onOpen(t.id) } }
+                    items(list, key = { it.id }) { t -> androidx.compose.foundation.layout.Box(motionItem()) { TaskRow(t, ui) { onOpen(t.id) } } }
                 }
             }
         }
-        FloatingActionButton(onAdd, containerColor = Aurora.Violet, contentColor = Color.White, shape = CircleShape, modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp)) {
+        FloatingActionButton(onAdd, containerColor = Aurora.Violet, contentColor = Aurora.OnAccent, shape = CircleShape, modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp)) {
             Icon(Icons.Rounded.Add, "New responsibility")
         }
     }

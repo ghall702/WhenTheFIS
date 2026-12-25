@@ -92,6 +92,17 @@ class HubRepository @Inject constructor(
         dao.replaceRange(days.associate { d -> d.date to d.items.mapIndexed { i, s -> s.toEntity(d.date, "today", i) } })
     }
 
+    /** Like [refreshRange] for any length: the server allows 92 days a request, so longer spans go in pieces. */
+    suspend fun refreshLongRange(from: java.time.LocalDate, to: java.time.LocalDate): Result<Unit> {
+        var start = from
+        while (!start.isAfter(to)) {
+            val end = minOf(start.plusDays(91), to)
+            refreshRange(start.toString(), end.toString()).onFailure { return Result.failure(it) }
+            start = end.plusDays(1)
+        }
+        return Result.success(Unit)
+    }
+
     private suspend fun saveBoard(t: TodayDto) {
         // Keep local ticks that haven't synced yet: don't let a stale server copy flip them back.
         val pending = dao.pendingOps().filter { it.type == "complete" || it.type == "undo" }

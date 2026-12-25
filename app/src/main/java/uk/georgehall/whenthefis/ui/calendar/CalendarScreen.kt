@@ -1,6 +1,7 @@
 package uk.georgehall.whenthefis.ui.calendar
 
 import androidx.compose.animation.animateColorAsState
+import uk.georgehall.whenthefis.ui.theme.motionItem
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -181,7 +182,7 @@ fun CalendarScreen(onOpenTask: (Slot) -> Unit, onAdd: (String) -> Unit, vm: Cale
                 LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 100.dp)) {
                     item {
                         Text(
-                            UkTime.longDate(ui.selected) + (if (dayItems.isNotEmpty()) " · ${dayItems.count { it.completed }}/${dayItems.size}" else ""),
+                            UkTime.longDate(ui.selected) + dayItems.filter { !it.isGoodStuff }.let { c -> if (c.isNotEmpty()) " · ${c.count { it.completed }}/${c.size}" else "" },
                             style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(horizontal = 20.dp, vertical = 6.dp),
                         )
                     }
@@ -190,14 +191,14 @@ fun CalendarScreen(onOpenTask: (Slot) -> Unit, onAdd: (String) -> Unit, vm: Cale
                         TaskCard(
                             s, onToggle = tick, onOpen = onOpenTask,
                             onSwipeLeft = if (!s.completed && !ui.selected.isBefore(today)) ({ actionFor = it }) else null,
-                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 5.dp),
+                            modifier = motionItem().padding(horizontal = 16.dp, vertical = 5.dp),
                         )
                     }
                 }
             }
         }
         FloatingActionButton(
-            onClick = { onAdd(ui.selected.toString()) }, containerColor = Aurora.Violet, contentColor = Color.White, shape = CircleShape,
+            onClick = { onAdd(ui.selected.toString()) }, containerColor = Aurora.Violet, contentColor = Aurora.OnAccent, shape = CircleShape,
             modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp),
         ) { Icon(Icons.Rounded.Add, "Add on this day") }
     }
@@ -209,20 +210,20 @@ fun CalendarScreen(onOpenTask: (Slot) -> Unit, onAdd: (String) -> Unit, vm: Cale
 @Composable
 private fun DayCell(d: LocalDate, selected: Boolean, isToday: Boolean, items: List<Slot>, onClick: () -> Unit) {
     val bg by animateColorAsState(if (selected) Aurora.Violet else Aurora.Card, label = "bg")
-    val fg = if (selected) Color.White else Aurora.Ink
+    val fg = if (selected) Aurora.OnAccent else Aurora.Ink
     Column(
         Modifier.width(54.dp).clip(RoundedCornerShape(18.dp)).background(bg)
             .then(if (!selected) Modifier.border(1.dp, if (isToday) Aurora.VioletLight else Aurora.Border, RoundedCornerShape(18.dp)) else Modifier)
             .clickable(onClick = onClick).padding(vertical = 10.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Text(UkTime.dayName(d), style = MaterialTheme.typography.labelMedium, color = if (selected) Color.White.copy(alpha = .85f) else Aurora.Muted)
+        Text(UkTime.dayName(d), style = MaterialTheme.typography.labelMedium, color = if (selected) Aurora.OnAccent.copy(alpha = .85f) else Aurora.Muted)
         Text("${d.dayOfMonth}", style = MaterialTheme.typography.titleLarge, color = fg)
         Spacer(Modifier.height(4.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(3.dp), modifier = Modifier.height(6.dp)) {
             items.take(4).forEach { s ->
                 Box(Modifier.size(6.dp).clip(CircleShape).background(
-                    if (selected) Color.White.copy(alpha = if (s.completed) .5f else 1f)
+                    if (selected) Aurora.OnAccent.copy(alpha = if (s.completed) .5f else 1f)
                     else colourFor(s.categoryColour ?: s.ownerColour).copy(alpha = if (s.completed) .35f else 1f),
                 ))
             }

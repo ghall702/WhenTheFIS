@@ -34,10 +34,21 @@ class SyncWorker @AssistedInject constructor(
     private val hub: HubRepository,
     private val store: SessionStore,
     private val widgets: WidgetUpdater,
+    private val tokens: uk.georgehall.whenthefis.push.PushTokens,
+    private val account: uk.georgehall.whenthefis.data.repo.AccountRepository,
 ) : CoroutineWorker(ctx, params) {
     override suspend fun doWork(): Result {
         if (store.current == null) return Result.success()
         val r = hub.bootstrap(UkTime.todayIso())
+        // Self-healing push: once a day (or whenever the token changed) tell the server this phone's token again,
+        // so a registration lost on the server, or a token Google rotated quietly, never leaves the phone deaf.
+        runCatching {
+            val stale = System.currentTimeMillis() - store.lastDeviceRegisterAt > 24 * 3_600_000L
+            val t = tokens.fetch()
+            if (t != null && (stale || t != store.fcmTokenSent || store.serverDeviceId == null)) {
+                account.registerDevice(t).onSuccess { store.lastDeviceRegisterAt = System.currentTimeMillis() }
+            }
+        }
         widgets.updateAll()
         return if (r.isSuccess) Result.success() else if (runAttemptCount < 4) Result.retry() else Result.failure()
     }

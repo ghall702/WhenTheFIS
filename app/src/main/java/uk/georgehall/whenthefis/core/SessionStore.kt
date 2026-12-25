@@ -147,6 +147,34 @@ class SessionStore @Inject constructor(@ApplicationContext context: Context) {
         get() = prefs.getBoolean("kitchen_keep_awake", true)
         set(v) = prefs.edit { putBoolean("kitchen_keep_awake", v) }
 
+    // ---- Look and sound ----
+    var themeId: String
+        get() = prefs.getString("theme_id", "android14") ?: "android14"
+        set(v) = prefs.edit { putString("theme_id", v) }
+    var chimeEnabled: Boolean
+        get() = prefs.getBoolean("chime_enabled", true)
+        set(v) = prefs.edit { putBoolean("chime_enabled", v) }
+
+    // ---- Kitchen screensaver ----
+    /** Minutes without a touch before the kitchen display's screensaver starts; 0 = never. */
+    /** Kitchen display: how far ahead to show (KitchenAhead ordinal: today, this week, this month, this year). */
+    var kitchenAhead: Int
+        get() = prefs.getInt("kitchen_ahead", 0)
+        set(v) = prefs.edit { putInt("kitchen_ahead", v) }
+
+    /** When this phone last told the server its push token: re-sent daily so a lost registration heals itself. */
+    var lastDeviceRegisterAt: Long
+        get() = prefs.getLong("last_device_register_at", 0L)
+        set(v) = prefs.edit { putLong("last_device_register_at", v) }
+
+    var askedNotificationPermission: Boolean
+        get() = prefs.getBoolean("asked_notification_permission", false)
+        set(v) = prefs.edit { putBoolean("asked_notification_permission", v) }
+
+    var screensaverMinutes: Int
+        get() = prefs.getInt("screensaver_minutes", 15)
+        set(v) = prefs.edit { putInt("screensaver_minutes", v) }
+
     var widgetPerson: String
         get() = prefs.getString("widget_person", "me") ?: "me"
         set(v) = prefs.edit { putString("widget_person", v) }

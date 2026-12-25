@@ -13,6 +13,7 @@ class HubMessagingService : FirebaseMessagingService() {
     @Inject lateinit var notifier: Notifier
     @Inject lateinit var sync: SyncScheduler
     @Inject lateinit var store: SessionStore
+    @Inject lateinit var goodStuff: uk.georgehall.whenthefis.data.repo.GoodStuffRepository
 
     override fun onNewToken(token: String) {
         if (store.current != null) sync.registerDevice(token)
@@ -22,7 +23,11 @@ class HubMessagingService : FirebaseMessagingService() {
         if (store.current == null) return
         val data = message.data
         when (data["type"]) {
-            "sync" -> sync.syncNow()
+            "sync" -> {
+                // Ideas and memories arrive as scope good_stuff; appointment changes as task. Open screens refetch on either.
+                if (data["scope"] == "good_stuff" || data["scope"] == "task") goodStuff.notifyChanged()
+                if (data["scope"] != "good_stuff") sync.syncNow()
+            }
             null, "" -> message.notification?.let { n ->
                 notifier.show(PushPayload(type = "summary", title = n.title ?: "When The F Is", body = n.body.orEmpty(), channel = Notifier.CH_SUMMARIES))
             }

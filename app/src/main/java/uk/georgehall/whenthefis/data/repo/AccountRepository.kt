@@ -49,6 +49,7 @@ class AccountRepository @Inject constructor(
         ).data
         store.serverDeviceId = d.id
         store.fcmTokenSent = fcmToken
+        store.lastDeviceRegisterAt = System.currentTimeMillis()
         d
     }
 

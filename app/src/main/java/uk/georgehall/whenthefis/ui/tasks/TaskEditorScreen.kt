@@ -1,5 +1,8 @@
 package uk.georgehall.whenthefis.ui.tasks
 
+import androidx.compose.foundation.clickable
+import uk.georgehall.whenthefis.ui.components.AuroraCard
+
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.InputChipDefaults
@@ -85,7 +88,12 @@ class TaskEditorViewModel @Inject constructor(
 ) : ViewModel() {
     private val id: String? = saved["id"]
     val isNew = id == null
-    private val _draft = MutableStateFlow(TaskDraft(startDate = saved.get<String>("date") ?: UkTime.todayIso(), assigneeId = store.current?.profileId))
+    private val _draft = MutableStateFlow(
+        TaskDraft(startDate = saved.get<String>("date") ?: UkTime.todayIso(), assigneeId = store.current?.profileId).let {
+            // Started from The Good Stuff: an appointment for the household, already featured.
+            if (saved.get<String>("good") == "1") it.copy(kind = "appointment", isGoodStuff = true, assigneeType = "either") else it
+        },
+    )
     val draft = _draft.asStateFlow()
     val people = hub.observePeople().stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
     val categories = hub.observeCategories().stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
@@ -107,6 +115,7 @@ class TaskEditorViewModel @Inject constructor(
                     assigneeId = t.assigneeId, waitingOnId = t.waitingOnId, recurrence = t.recurrence(), startDate = t.startDate,
                     dueTime = t.dueTime?.take(5), endDate = t.endDate, reminderOffsets = t.offsets(), kind = t.kind, steps = t.steps,
                     pauseFrom = t.pauseFrom, pauseUntil = t.pauseUntil,
+                    isGoodStuff = t.isGoodStuff, displayOnIdle = t.displayOnIdle,
                 )
                 original = d
                 _draft.value = d
@@ -171,6 +180,21 @@ fun TaskEditorScreen(onDone: () -> Unit, vm: TaskEditorViewModel = hiltViewModel
             Spacer(Modifier.height(10.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 KINDS.forEach { (k, l) -> SelectPill(l, d.kind == k, { vm.edit { it.copy(kind = k) } }) }
+            }
+            AnimatedVisibility(d.kind == "appointment") {
+                AuroraCard(Modifier.fillMaxWidth().padding(top = 12.dp)) {
+                    Column {
+                        GoodStuffSwitch(
+                            "Add to The Good Stuff", "Something to look forward to. It gets a countdown and a place in Happy memories, and never needs ticking.",
+                            d.isGoodStuff,
+                        ) { v -> vm.edit { it.copy(isGoodStuff = v, displayOnIdle = if (v) it.displayOnIdle else false) } }
+                        AnimatedVisibility(d.isGoodStuff) {
+                            GoodStuffSwitch("Show on the kitchen screen", "Its countdown appears on the kitchen display's screensaver.", d.displayOnIdle) { v ->
+                                vm.edit { it.copy(displayOnIdle = v) }
+                            }
+                        }
+                    }
+                }
             }
 
             SectionHeader("Who")
@@ -356,4 +380,19 @@ private fun ReminderEditor(offsets: List<Int>?, onChange: (List<Int>?) -> Unit) 
         }, enabled = ok)
     }
     if (kotlin.math.abs(value) > TaskDraft.MAX_OFFSET) Text("Reminders can be up to 7 days either side.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(top = 4.dp))
+}
+
+@Composable
+private fun GoodStuffSwitch(title: String, body: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().clickable { onChange(!checked) }.padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.titleSmall, color = Aurora.Ink)
+            Text(body, style = MaterialTheme.typography.bodySmall, color = Aurora.Muted)
+        }
+        Spacer(Modifier.width(12.dp))
+        androidx.compose.material3.Switch(checked, onChange, colors = androidx.compose.material3.SwitchDefaults.colors(checkedTrackColor = Aurora.Violet, checkedThumbColor = Aurora.OnAccent))
+    }
 }

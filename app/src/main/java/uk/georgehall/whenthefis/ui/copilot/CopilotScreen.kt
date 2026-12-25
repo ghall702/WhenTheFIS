@@ -249,8 +249,8 @@ private fun GlowHeader(speaking: Boolean, onSpeak: () -> Unit, onReset: () -> Un
             Brush.radialGradient(listOf(Aurora.VioletLight.copy(alpha = .6f), Color.Transparent), center = Offset(500f, 60f + a * 140f), radius = 380f),
         ))
         Row(Modifier.statusBarsPadding().padding(horizontal = 20.dp, vertical = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(42.dp).clip(CircleShape).background(Brush.linearGradient(listOf(Aurora.Pink, Aurora.Violet, Aurora.Sky))), contentAlignment = Alignment.Center) {
-                Icon(Icons.Rounded.AutoAwesome, null, tint = Color.White)
+            Box(Modifier.size(42.dp).clip(CircleShape).background(androidx.compose.ui.graphics.SolidColor(Aurora.Violet)), contentAlignment = Alignment.Center) {
+                Icon(Icons.Rounded.AutoAwesome, null, tint = Aurora.OnAccent)
             }
             Spacer(Modifier.size(12.dp))
             Column(Modifier.weight(1f)) {
@@ -278,7 +278,7 @@ private fun Bubble(m: ChatMessage) {
                 modifier = Modifier.widthIn(max = 320.dp),
             ) {
                 Box(Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {
-                    if (mine) Text(m.text, color = Color.White, style = MaterialTheme.typography.bodyLarge)
+                    if (mine) Text(m.text, color = Aurora.OnAccent, style = MaterialTheme.typography.bodyLarge)
                     else MarkdownText(m.text, colour = if (m.error) Color(0xFFC2362B) else Aurora.Ink)
                 }
             }
@@ -313,7 +313,7 @@ private fun RoundAction(icon: androidx.compose.ui.graphics.vector.ImageVector, l
     Box(
         Modifier.size(48.dp).clip(CircleShape).background(if (enabled) colour else Aurora.Border).pointerInput(enabled) { detectTapGestures { if (enabled) onTap() } },
         contentAlignment = Alignment.Center,
-    ) { Icon(icon, label, tint = Color.White) }
+    ) { Icon(icon, label, tint = Aurora.OnAccent) }
 }
 
 /** Tap to toggle listening; press and hold to talk, release to send. */
@@ -323,7 +323,7 @@ private fun MicButton(listening: Boolean, level: Float, onTap: () -> Unit, onHol
     Box(contentAlignment = Alignment.Center) {
         if (listening) Box(Modifier.size(48.dp).graphicsLayer { scaleX = pulse + .15f; scaleY = pulse + .15f }.clip(CircleShape).background(Aurora.Pink.copy(alpha = .3f)))
         Box(
-            Modifier.size(48.dp).clip(CircleShape).background(Brush.linearGradient(listOf(Aurora.Pink, Aurora.Violet)))
+            Modifier.size(48.dp).clip(CircleShape).background(androidx.compose.ui.graphics.SolidColor(Aurora.Violet))
                 .pointerInput(Unit) {
                     detectTapGestures(
                         onTap = { onTap() },
@@ -336,6 +336,6 @@ private fun MicButton(listening: Boolean, level: Float, onTap: () -> Unit, onHol
                     )
                 },
             contentAlignment = Alignment.Center,
-        ) { Icon(if (listening) Icons.Rounded.Stop else Icons.Rounded.Mic, if (listening) "Stop listening" else "Speak (tap, or hold to talk)", tint = Color.White) }
+        ) { Icon(if (listening) Icons.Rounded.Stop else Icons.Rounded.Mic, if (listening) "Stop listening" else "Speak (tap, or hold to talk)", tint = Aurora.OnAccent) }
     }
 }

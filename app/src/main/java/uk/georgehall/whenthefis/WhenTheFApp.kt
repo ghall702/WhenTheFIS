@@ -21,6 +21,7 @@ class WhenTheFApp : Application(), Configuration.Provider {
 
     override fun onCreate() {
         super.onCreate()
+        uk.georgehall.whenthefis.ui.theme.Themes.current = uk.georgehall.whenthefis.ui.theme.Themes.byId(store.themeId)
         notifier.createChannels()
         if (store.current != null) sync.schedulePeriodic()
         uk.georgehall.whenthefis.update.UpdateWorker.schedule(this)

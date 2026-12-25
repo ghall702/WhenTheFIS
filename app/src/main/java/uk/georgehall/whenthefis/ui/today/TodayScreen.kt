@@ -1,6 +1,7 @@
 package uk.georgehall.whenthefis.ui.today
 
 import androidx.compose.animation.animateContentSize
+import uk.georgehall.whenthefis.ui.theme.motionItem
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -119,7 +120,7 @@ fun TodayScreen(
                 }
                 if (overdue.isNotEmpty()) {
                     item(key = "h-overdue") { SectionHeader("Overdue", overdue.size, statusColours(SlotStatus.Overdue).fg, Modifier.padding(horizontal = 16.dp)) }
-                    items(overdue, key = { "o-" + it.key }) { s -> Card(s, tick, onOpenTask) { actionFor = it } }
+                    items(overdue, key = { "o-" + it.key }) { s -> androidx.compose.foundation.layout.Box(motionItem()) { Card(s, tick, onOpenTask) { actionFor = it } } }
                 }
                 item(key = "h-today") { SectionHeader(if (isToday) "Today" else UkTime.relative(ui.date), todo.size, modifier = Modifier.padding(horizontal = 16.dp)) }
                 if (todo.isEmpty()) item(key = "empty") {
@@ -127,15 +128,15 @@ fun TodayScreen(
                     else if (ui.board.total == 0) EmptyState("🌤️", "Nothing due", if (isToday) "A clear day. Add something, or enjoy it." else "Nothing scheduled for ${UkTime.shortDate(ui.date)}.")
                     else EmptyState("🎉", "All done!", "Every tick box ticked. Nice work.")
                 }
-                items(todo, key = { "t-" + it.key }) { s -> Card(s, tick, onOpenTask) { actionFor = it } }
+                items(todo, key = { "t-" + it.key }) { s -> androidx.compose.foundation.layout.Box(motionItem()) { Card(s, tick, onOpenTask) { actionFor = it } } }
                 if (done.isNotEmpty()) {
                     item(key = "h-done") { SectionHeader("Done", done.size, statusColours(SlotStatus.Done).fg, Modifier.padding(horizontal = 16.dp)) }
-                    items(done, key = { "d-" + it.key }) { s -> Card(s, tick, onOpenTask) { actionFor = it } }
+                    items(done, key = { "d-" + it.key }) { s -> androidx.compose.foundation.layout.Box(motionItem()) { Card(s, tick, onOpenTask) { actionFor = it } } }
                 }
                 val upcoming = ui.board.upcoming
                 if (isToday && upcoming.isNotEmpty()) {
                     item(key = "h-up") { SectionHeader("Coming up", upcoming.size, modifier = Modifier.padding(horizontal = 16.dp)) }
-                    items(upcoming, key = { "u-" + it.key }) { s -> Card(s, tick, onOpenTask, showDate = true, swipe = false) { actionFor = it } }
+                    items(upcoming, key = { "u-" + it.key }) { s -> androidx.compose.foundation.layout.Box(motionItem()) { Card(s, tick, onOpenTask, showDate = true, swipe = false) { actionFor = it } } }
                 }
             }
         }
@@ -144,7 +145,7 @@ fun TodayScreen(
             expanded = fabExpanded,
             icon = { Icon(Icons.Rounded.Add, null) },
             text = { Text("Add") },
-            containerColor = Aurora.Violet, contentColor = Color.White, shape = CircleShape,
+            containerColor = Aurora.Violet, contentColor = Aurora.OnAccent, shape = CircleShape,
             modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp),
         )
     }
@@ -190,29 +191,31 @@ private fun Header(ui: TodayUi, isToday: Boolean, onNotifications: () -> Unit, o
         AuroraBanner(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(18.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(onClick = onPrev, modifier = Modifier.size(32.dp)) { Icon(Icons.AutoMirrored.Rounded.KeyboardArrowLeft, "Previous day", tint = Color.White) }
+                    IconButton(onClick = onPrev, modifier = Modifier.size(32.dp)) { Icon(Icons.AutoMirrored.Rounded.KeyboardArrowLeft, "Previous day", tint = Aurora.OnBanner) }
                     Column(Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).clickable(onClick = onPickDate).padding(horizontal = 6.dp, vertical = 2.dp)) {
-                        Text(if (isToday) "Today" else UkTime.relative(ui.date), style = MaterialTheme.typography.labelLarge, color = Color.White.copy(alpha = .85f))
-                        Text(UkTime.longDate(ui.date), style = MaterialTheme.typography.titleLarge.copy(fontSize = 21.sp, lineHeight = 25.sp), color = Color.White, maxLines = 2)
+                        Text(if (isToday) "Today" else UkTime.relative(ui.date), style = MaterialTheme.typography.labelLarge, color = Aurora.OnBanner.copy(alpha = .85f))
+                        Text(UkTime.longDate(ui.date), style = MaterialTheme.typography.titleLarge.copy(fontSize = 21.sp, lineHeight = 25.sp), color = Aurora.OnBanner, maxLines = 2)
                     }
-                    if (!isToday) Text("Today", color = Color.White, style = MaterialTheme.typography.labelLarge, modifier = Modifier.clip(CircleShape).background(Color.White.copy(alpha = .22f)).clickable(onClick = onToday).padding(horizontal = 12.dp, vertical = 6.dp))
-                    IconButton(onClick = onNext, modifier = Modifier.size(32.dp)) { Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, "Next day", tint = Color.White) }
+                    if (!isToday) Text("Today", color = Aurora.OnBanner, style = MaterialTheme.typography.labelLarge, modifier = Modifier.clip(CircleShape).background(Aurora.OnBanner.copy(alpha = .22f)).clickable(onClick = onToday).padding(horizontal = 12.dp, vertical = 6.dp))
+                    IconButton(onClick = onNext, modifier = Modifier.size(32.dp)) { Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, "Next day", tint = Aurora.OnBanner) }
                 }
                 Spacer(Modifier.height(14.dp))
                 Row(verticalAlignment = Alignment.Bottom) {
-                    Text("${ui.board.done}", style = MaterialTheme.typography.displaySmall, color = Color.White)
-                    Text(" / ${ui.board.total} done", style = MaterialTheme.typography.titleMedium, color = Color.White.copy(alpha = .9f), modifier = Modifier.padding(bottom = 6.dp))
+                    uk.georgehall.whenthefis.ui.components.RollingNumber(ui.board.done, MaterialTheme.typography.displaySmall, Aurora.OnBanner)
+                    Text(" / ${ui.board.total} done", style = MaterialTheme.typography.titleMedium, color = Aurora.OnBanner.copy(alpha = .9f), modifier = Modifier.padding(bottom = 6.dp))
                     Spacer(Modifier.weight(1f))
                     val left = ui.board.total - ui.board.done
-                    Text(
+                    androidx.compose.animation.AnimatedContent(
                         when { ui.board.total == 0 -> "Clear day"; left == 0 -> "All done ✨"; else -> "$left to go" },
-                        color = Color.White, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold), modifier = Modifier.padding(bottom = 8.dp),
-                    )
+                        transitionSpec = { uk.georgehall.whenthefis.ui.theme.Motion.fadeThrough() }, label = "left",
+                    ) { label ->
+                        Text(label, color = Aurora.OnBanner, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold), modifier = Modifier.padding(bottom = 8.dp))
+                    }
                 }
                 Spacer(Modifier.height(8.dp))
                 LinearProgressIndicator(
                     progress = { animated }, modifier = Modifier.fillMaxWidth().height(8.dp).clip(CircleShape),
-                    color = Color.White, trackColor = Color.White.copy(alpha = .3f), drawStopIndicator = {},
+                    color = Aurora.OnBanner, trackColor = Aurora.OnBanner.copy(alpha = .3f), drawStopIndicator = {},
                 )
             }
         }

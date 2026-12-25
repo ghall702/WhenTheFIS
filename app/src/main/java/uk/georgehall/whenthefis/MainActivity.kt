@@ -28,7 +28,15 @@ class MainActivity : ComponentActivity() {
             navigationBarStyle = SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT),
         )
         handle(intent)
-        setContent { AuroraTheme { AppRoot(vm) } }
+        setContent {
+            // Light or dark system bar icons to match the chosen theme.
+            val dark = uk.georgehall.whenthefis.ui.theme.Themes.current.dark
+            androidx.compose.runtime.LaunchedEffect(dark) {
+                val style = if (dark) SystemBarStyle.dark(Color.TRANSPARENT) else SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)
+                enableEdgeToEdge(statusBarStyle = style, navigationBarStyle = style)
+            }
+            AuroraTheme { AppRoot(vm) }
+        }
     }
 
     override fun onNewIntent(intent: Intent) {

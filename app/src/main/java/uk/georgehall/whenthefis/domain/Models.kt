@@ -35,6 +35,8 @@ data class Slot(
     val completed: Boolean,
     val completedBy: String?,
     val pending: Boolean,
+    /** A Good Stuff plan: shown to look forward to, never counted as a chore and never ticked. */
+    val isGoodStuff: Boolean = false,
 ) {
     /** profile_id to send with complete/undo/snooze: only "both" tasks carry one. */
     val profileIdForApi: String? get() = if (assigneeType == "both") ownerId else null
@@ -46,8 +48,10 @@ data class Board(
     val overdue: List<Slot> = emptyList(),
     val upcoming: List<Slot> = emptyList(),
 ) {
-    val done get() = today.count { it.completed }
-    val total get() = today.size
+    /** Chores only: Good Stuff plans never count towards done / total. */
+    val chores get() = today.filter { !it.isGoodStuff }
+    val done get() = chores.count { it.completed }
+    val total get() = chores.size
 }
 
 /** Checklist filter, mirroring the server's person=me | shared | <profile id>. */
@@ -59,7 +63,8 @@ sealed interface PersonFilter {
 
     fun matches(s: Slot, me: String?): Boolean = when (this) {
         Everyone -> true
-        Me -> s.ownerId == null || s.ownerId == me
+        // "Mine" always includes the household's shared jobs as well as my own.
+        Me -> s.column == "shared" || s.ownerId == null || s.ownerId == me
         Shared -> s.column == "shared"
         is Of -> s.ownerId == id
     }
@@ -86,7 +91,7 @@ fun SlotEntity.toDomain(): Slot {
     return Slot(
         key, taskId, title, dueDate, dueTime, kind, notes, if (either) "shared" else column, if (either) null else ownerId,
         if (either) null else owner, ownerColour, assigneeType,
-        categoryId, categoryName, categoryColour, waitingOn, steps, recurrenceText, SlotStatus.of(status), completed, completedBy, pending,
+        categoryId, categoryName, categoryColour, waitingOn, steps, recurrenceText, SlotStatus.of(status), completed, completedBy, pending, isGoodStuff,
     )
 }
 

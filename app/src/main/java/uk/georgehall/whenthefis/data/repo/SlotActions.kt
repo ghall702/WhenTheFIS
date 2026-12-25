@@ -13,10 +13,13 @@ class SlotActions @Inject constructor(
     private val hub: HubRepository,
     private val sync: SyncScheduler,
     private val widgets: WidgetUpdater,
+    private val chime: uk.georgehall.whenthefis.core.Chime,
 ) {
     /** [doneBy]: the household person who actually did it (kitchen display); null = the signed-in account. */
     suspend fun toggle(slot: Slot, doneBy: Person? = null) {
+        if (slot.isGoodStuff) return // plans are never ticked
         val done = !slot.completed
+        if (done) chime.play() // on tick only, never on untick
         hub.setDone(slot.taskId, slot.dueDate, slot.profileIdForApi, done, completedBy = doneBy?.id?.takeIf { done }, completedByName = doneBy?.name?.takeIf { done && it.isNotBlank() })
         widgets.updateAll()
         // Try straight away; if that fails (offline), WorkManager retries when the network is back.

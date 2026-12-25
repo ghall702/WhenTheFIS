@@ -21,6 +21,7 @@ fun SlotDto.toEntity(boardDate: String, section: String, position: Int) = SlotEn
     ownerColour = ownerColour, assigneeType = assigneeType, categoryId = categoryId, categoryName = categoryName,
     categoryColour = categoryColour, waitingOn = waitingOn, steps = steps, recurrenceText = recurrenceText,
     status = status, statusLabel = statusLabel, completed = completed, completedBy = completedBy,
+    isGoodStuff = isGoodStuff && kind == "appointment",
 )
 
 fun PersonDto.toEntity(sort: Int) = PersonEntity(id, displayName, colour, sort)
@@ -39,6 +40,7 @@ fun TaskDto.toEntity() = TaskEntity(
     // Older servers only send reminder_minutes: that means a single "N minutes before".
     reminderOffsets = encodeOffsets(reminderOffsets ?: reminderMinutes?.let { listOf(-it) }),
     pauseFrom = pauseFrom, pauseUntil = pauseUntil,
+    isGoodStuff = isGoodStuff && kind == "appointment", displayOnIdle = displayOnIdle && isGoodStuff,
 )
 
 fun RecurrenceDto.toDomain() = Recurrence(type, days.orEmpty(), interval ?: 1, unit ?: "week")

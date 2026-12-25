@@ -86,12 +86,15 @@ interface WidgetEntryPoint {
 
 private fun entry(ctx: Context) = EntryPointAccessors.fromApplication(ctx.applicationContext, WidgetEntryPoint::class.java)
 
-private val Violet = Color(0xFF7C3AED)
-private val VioletWash = Color(0xFFEDE9FE)
-private val Ink = Color(0xFF1E1B2E)
-private val Muted = Color(0xFF6B6880)
-private val Overdue = Color(0xFFC2410C)
-private val Done = Color(0xFF22A06B)
+// Widget colours follow the theme chosen in Settings (set at app start, and on change).
+private val Theme get() = uk.georgehall.whenthefis.ui.theme.Themes.current
+private val Violet get() = Theme.accent
+private val VioletWash get() = Theme.accentWash
+private val Ink get() = Theme.ink
+private val Muted get() = Theme.muted
+private val Overdue get() = if (Theme.dark) Color(0xFFFF9A8A) else Color(0xFFC2410C)
+private val Done get() = if (Theme.dark) Color(0xFF5FCF8E) else Color(0xFF22A06B)
+private fun tinted(c: Color) = androidx.glance.ColorFilter.tint(FixedColor(c))
 
 /** Per-widget state: which person this instance shows, and whether a refresh is running. */
 internal val FILTER_KEY = stringPreferencesKey("filter")
@@ -141,7 +144,8 @@ abstract class ChecklistWidget(private val kind: WidgetKind) : GlanceAppWidget()
 
     @Composable
     private fun Content(d: WidgetData) {
-        val filterKey = currentState(FILTER_KEY) ?: d.defaultFilter
+        // My own id means "Me", so shared jobs are included as well.
+        val filterKey = (currentState(FILTER_KEY) ?: d.defaultFilter).let { if (it == d.me) "me" else it }
         val refreshing = currentState(REFRESHING_KEY) ?: false
         val filter = PersonFilter.fromKey(filterKey)
         val board = d.board.filtered(filter, d.me)
@@ -162,23 +166,24 @@ abstract class ChecklistWidget(private val kind: WidgetKind) : GlanceAppWidget()
             WidgetKind.Upcoming -> "Coming up"
             else -> "Today"
         }
-        val today = board.today
-        val overdue = board.overdue.filter { !it.completed }
+        // Good Stuff plans are never chores: they stay off the checklist widgets.
+        val today = board.today.filter { !it.isGoodStuff }
+        val overdue = board.overdue.filter { !it.completed && !it.isGoodStuff }
         val done = today.count { it.completed }
 
-        Column(GlanceModifier.fillMaxSize().background(ImageProvider(R.drawable.widget_bg)).cornerRadius(24.dp).padding(horizontal = 12.dp, vertical = if (small) 8.dp else 12.dp)) {
+        Column(GlanceModifier.fillMaxSize().background(ImageProvider(R.drawable.widget_bg), colorFilter = tinted(Theme.canvasSoft)).cornerRadius(24.dp).padding(horizontal = 12.dp, vertical = if (small) 8.dp else 12.dp)) {
             // ---- Header: title + refresh; then filter chip + count ----
             val chip: @Composable () -> Unit = {
                 Box(
-                    GlanceModifier.background(ImageProvider(R.drawable.widget_chip_bg)).cornerRadius(20.dp).padding(horizontal = 10.dp, vertical = 4.dp)
+                    GlanceModifier.background(ImageProvider(R.drawable.widget_chip_bg), colorFilter = tinted(Theme.accentWash)).cornerRadius(20.dp).padding(horizontal = 10.dp, vertical = 4.dp)
                         .clickable(actionRunCallback<FilterAction>(actionParametersOf(FilterAction.Next to nextFilter))),
                 ) {
                     Text("$filterLabel ▾", style = TextStyle(color = FixedColor(Violet), fontSize = 12.sp, fontWeight = FontWeight.Medium), maxLines = 1)
                 }
             }
             val count: @Composable () -> Unit = {
-                if (kind != WidgetKind.Upcoming) Box(GlanceModifier.background(ImageProvider(R.drawable.widget_pill_bg)).cornerRadius(20.dp).padding(horizontal = 9.dp, vertical = 4.dp).clickable(open)) {
-                    Text("$done/${today.size}", style = TextStyle(color = FixedColor(Color.White), fontSize = 12.sp, fontWeight = FontWeight.Medium), maxLines = 1)
+                if (kind != WidgetKind.Upcoming) Box(GlanceModifier.background(ImageProvider(R.drawable.widget_pill_bg), colorFilter = tinted(Theme.accent)).cornerRadius(20.dp).padding(horizontal = 9.dp, vertical = 4.dp).clickable(open)) {
+                    Text("$done/${today.size}", style = TextStyle(color = FixedColor(Theme.onAccent), fontSize = 12.sp, fontWeight = FontWeight.Medium), maxLines = 1)
                 }
             }
             Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {

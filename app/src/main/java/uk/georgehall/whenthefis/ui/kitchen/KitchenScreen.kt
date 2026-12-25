@@ -1,6 +1,14 @@
 package uk.georgehall.whenthefis.ui.kitchen
 
 import android.app.Activity
+import uk.georgehall.whenthefis.ui.theme.motionItem
+import java.time.LocalDate
+import kotlinx.coroutines.delay
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.material.icons.rounded.Slideshow
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
@@ -35,6 +43,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Tune
@@ -88,11 +97,18 @@ import uk.georgehall.whenthefis.domain.SlotStatus
 import uk.georgehall.whenthefis.ui.LocalSnackbar
 import uk.georgehall.whenthefis.ui.components.rememberHaptics
 import uk.georgehall.whenthefis.ui.theme.Aurora
-import uk.georgehall.whenthefis.ui.theme.Poppins
+import uk.georgehall.whenthefis.ui.theme.themedBackground
+import uk.georgehall.whenthefis.ui.theme.Themes
+import uk.georgehall.whenthefis.ui.theme.Texture
+import uk.georgehall.whenthefis.ui.theme.CardShape
+import uk.georgehall.whenthefis.ui.theme.OnStrong
+import uk.georgehall.whenthefis.ui.theme.themedCard
+import androidx.compose.ui.graphics.compositeOver
 import uk.georgehall.whenthefis.ui.theme.colourFor
 import uk.georgehall.whenthefis.ui.theme.statusColours
 
-private val DoneGreen = Color(0xFF22A06B)
+private val DoneGreen: Color get() = uk.georgehall.whenthefis.ui.theme.DoneColour
+internal val HeadFont get() = Themes.current.head
 
 /** Base (size M) metrics; everything scales with the chosen display size. */
 private const val TITLE_SP = 19f
@@ -115,25 +131,56 @@ fun KitchenScreen(onBack: () -> Unit, vm: KitchenViewModel = hiltViewModel()) {
     var showPrefs by remember { mutableStateOf(false) }
     var columnHeightPx by remember { mutableIntStateOf(0) }
     val scale = ui.prefs.size.scale
+    val saverData by vm.saver.collectAsStateWithLifecycle()
+    var resting by rememberSaveable { mutableStateOf(false) }
+    // Bumped on every touch; the screensaver starts after the chosen minutes without one.
+    var lastTouch by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    val minutes = ui.prefs.screensaverMinutes
+    LaunchedEffect(lastTouch, minutes, resting, showPrefs) {
+        if (minutes <= 0 || resting || showPrefs) return@LaunchedEffect
+        delay(minutes * 60_000L)
+        resting = true
+    }
+    LaunchedEffect(resting) { if (resting) vm.loadSaver() }
+    // While resting, keep the photos and countdowns fresh (links expire; days tick over).
+    LaunchedEffect(resting) { while (resting) { delay(10 * 60_000L); vm.loadSaver() } }
 
-    KeepAwakeAndImmersive(ui.prefs.keepAwake)
+    KeepAwakeAndImmersive(ui.prefs.keepAwake || resting)
     BackHandler(onBack = onBack)
     LaunchedEffect(ui.error) {
         ui.error?.let { snackbar.showSnackbar(it); vm.clearError() }
     }
 
-    BoxWithConstraints(Modifier.fillMaxSize().background(Aurora.Background).windowInsetsPadding(WindowInsets.safeDrawing)) {
+    BoxWithConstraints(
+        Modifier.fillMaxSize().themedBackground()
+            .pointerInput(Unit) {
+                awaitPointerEventScope {
+                    while (true) { awaitPointerEvent(PointerEventPass.Initial); lastTouch = System.currentTimeMillis() }
+                }
+            }
+            .windowInsetsPadding(WindowInsets.safeDrawing),
+    ) {
         val landscape = maxWidth > maxHeight
         val compact = maxWidth < 480.dp || maxHeight < 420.dp
         val showSwitcher = !landscape || maxHeight >= 480.dp
         Column(Modifier.fillMaxSize()) {
-            KitchenHeader(ui, landscape, compact = compact, onRefresh = { vm.refresh() }, onPrefs = { showPrefs = true }, onBack = onBack)
+            KitchenHeader(ui, landscape, compact = compact, onRefresh = { vm.refresh() }, onPrefs = { showPrefs = true }, onRest = { resting = true }, onBack = onBack)
             KitchenColumns(
                 ui, scale, showSwitcher,
                 modifier = Modifier.weight(1f).fillMaxWidth().onSizeChanged { columnHeightPx = it.height },
                 onToggle = tick,
             )
         }
+    }
+
+    // The screensaver fades in slowly over the board and lifts away quickly when touched.
+    androidx.compose.animation.AnimatedVisibility(
+        resting,
+        enter = androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(1200, easing = uk.georgehall.whenthefis.ui.theme.Motion.Emphasized)),
+        exit = androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(380, easing = uk.georgehall.whenthefis.ui.theme.Motion.EmphasizedAccelerate)) +
+            androidx.compose.animation.scaleOut(androidx.compose.animation.core.tween(380), targetScale = 1.04f),
+    ) {
+        Screensaver(ui, saverData) { resting = false; lastTouch = System.currentTimeMillis() }
     }
 
     if (showPrefs) {
@@ -162,20 +209,24 @@ private fun KeepAwakeAndImmersive(keepAwake: Boolean) {
 }
 
 @Composable
-private fun KitchenHeader(ui: KitchenUi, landscape: Boolean, compact: Boolean, onRefresh: () -> Unit, onPrefs: () -> Unit, onBack: () -> Unit) {
+private fun KitchenHeader(ui: KitchenUi, landscape: Boolean, compact: Boolean, onRefresh: () -> Unit, onPrefs: () -> Unit, onRest: () -> Unit, onBack: () -> Unit) {
     val pct = if (ui.total == 0) 0f else ui.done.toFloat() / ui.total
     val animated by animateFloatAsState(pct, spring(dampingRatio = 0.8f), label = "kitchen-progress")
     val time = "%02d:%02d".format(ui.now.hour, ui.now.minute)
 
     val dateBlock: @Composable (Modifier) -> Unit = { m ->
         Column(m) {
-            Text(if (compact) UkTime.shortDate(ui.date) else UkTime.longDate(ui.date), fontFamily = Poppins, fontWeight = FontWeight.Bold, fontSize = if (compact) 19.sp else if (landscape) 26.sp else 22.sp, lineHeight = if (compact) 22.sp else 30.sp, color = Aurora.Ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(if (compact) UkTime.shortDate(ui.date) else UkTime.longDate(ui.date), fontFamily = HeadFont, fontWeight = FontWeight.Bold, fontSize = if (compact) 19.sp else if (landscape) 26.sp else 22.sp, lineHeight = if (compact) 22.sp else 30.sp, color = Aurora.Ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text((if (compact) time else "When The F Is · $time") + if (ui.pending > 0) " · ${ui.pending} to sync" else "", style = MaterialTheme.typography.bodyMedium, color = Aurora.Muted, maxLines = 1)
         }
     }
     val progress: @Composable (Modifier) -> Unit = { m ->
         Row(m, verticalAlignment = Alignment.CenterVertically) {
-            Text("${ui.done} / ${ui.total}", fontFamily = Poppins, fontWeight = FontWeight.Bold, fontSize = 24.sp, color = Aurora.Ink)
+            Row {
+                val st = androidx.compose.ui.text.TextStyle(fontFamily = HeadFont, fontWeight = FontWeight.Bold, fontSize = 24.sp)
+                uk.georgehall.whenthefis.ui.components.RollingNumber(ui.done, st, Aurora.Ink)
+                Text(" / ${ui.total}", style = st, color = Aurora.Ink)
+            }
             Spacer(Modifier.width(12.dp))
             LinearProgressIndicator(
                 progress = { animated },
@@ -190,6 +241,7 @@ private fun KitchenHeader(ui: KitchenUi, landscape: Boolean, compact: Boolean, o
                 if (ui.refreshing) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.5.dp, color = Aurora.Violet)
                 else Icon(Icons.Rounded.Refresh, null, tint = Aurora.Violet)
             }
+            HeaderButton(onRest, "Screensaver", compact) { Icon(Icons.Rounded.Slideshow, null, tint = Aurora.Violet) }
             HeaderButton(onPrefs, "Display preferences", compact) { Icon(Icons.Rounded.Tune, null, tint = Aurora.Violet) }
             HeaderButton(onBack, "Close kitchen display", compact) { Icon(Icons.Rounded.Close, null, tint = Aurora.Ink) }
         }
@@ -254,7 +306,7 @@ private fun KitchenColumns(ui: KitchenUi, scale: Float, showSwitcher: Boolean, m
                     Text(
                         "${c.name} ${c.done}/${c.total}",
                         fontWeight = FontWeight.SemiBold, fontSize = 14.sp, maxLines = 1,
-                        color = if (visible) Color.White else colour,
+                        color = if (visible) OnStrong else colour,
                         modifier = Modifier.clip(CircleShape).background(if (visible) colour else colour.copy(alpha = .12f))
                             .clickable { scope.launch { state.animateScrollToItem(i) } }
                             .padding(horizontal = 12.dp, vertical = 7.dp),
@@ -276,44 +328,83 @@ private fun KitchenColumns(ui: KitchenUi, scale: Float, showSwitcher: Boolean, m
 @Composable
 private fun KitchenColumnView(c: KitchenColumn, ui: KitchenUi, scale: Float, modifier: Modifier, onToggle: (Slot) -> Unit) {
     val colour = colourFor(c.colour)
-    Column(modifier.clip(RoundedCornerShape(20.dp)).background(Aurora.CanvasSoft.copy(alpha = .7f)).border(1.dp, Aurora.Border, RoundedCornerShape(20.dp))) {
+    val theme = Themes.current
+    val shape = CardShape
+    val columnBg = when {
+        theme.texture == Texture.Wood -> theme.accentWash
+        theme.dark -> colour.copy(alpha = .10f).compositeOver(theme.card)
+        else -> colour.copy(alpha = .09f).compositeOver(theme.card)
+    }
+    Column(
+        modifier.themedCard(shape).clip(shape).background(columnBg)
+            .then(if (theme.borderWidth > 0.dp) Modifier.border(theme.borderWidth, Aurora.Border, shape) else Modifier),
+    ) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp * scale, vertical = 8.dp * scale)) {
             Row(verticalAlignment = Alignment.Bottom) {
-                Text(c.name, fontFamily = Poppins, fontWeight = FontWeight.Bold, fontSize = (22 * scale).sp, color = colour, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                Text(c.name, fontFamily = HeadFont, fontWeight = FontWeight.Bold, fontSize = (22 * scale).sp, color = colour, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                 Text("${c.done} of ${c.total}", fontSize = (13 * scale).sp, color = Aurora.Muted, maxLines = 1)
             }
             Spacer(Modifier.height(6.dp))
             Box(Modifier.fillMaxWidth().height((5 * scale).coerceAtLeast(4f).dp).clip(CircleShape).background(colour))
         }
-        if (c.overdue.isEmpty() && c.today.isEmpty()) {
-            Text(if (c.total > 0) "All done 🎉" else "Nothing today", fontSize = (15 * scale).sp, color = Aurora.Muted, modifier = Modifier.padding(14.dp * scale))
+        if (c.overdue.isEmpty() && c.today.isEmpty() && c.later.isEmpty()) {
+            Text(
+                if (c.total > 0) "All done 🎉" else if (ui.prefs.ahead == KitchenAhead.Today) "Nothing today" else "Nothing ${ui.prefs.ahead.label.lowercase()}",
+                fontSize = (15 * scale).sp, color = Aurora.Muted, modifier = Modifier.padding(14.dp * scale),
+            )
         } else {
             LazyColumn(
                 Modifier.fillMaxSize(),
                 contentPadding = androidx.compose.foundation.layout.PaddingValues(start = 8.dp, end = 8.dp, bottom = 8.dp),
                 verticalArrangement = Arrangement.spacedBy((CARD_GAP_DP * scale).dp),
             ) {
-                items(c.overdue, key = { "o" + it.key }) { KitchenCard(it, scale, overdue = true, onToggle) }
-                items(c.today, key = { it.key }) { KitchenCard(it, scale, overdue = false, onToggle) }
+                items(c.overdue, key = { "o" + it.key }) {  androidx.compose.foundation.layout.Box(motionItem()) {KitchenCard(it, scale, overdue = true, onToggle) } }
+                items(c.today, key = { it.key }) {  androidx.compose.foundation.layout.Box(motionItem()) {KitchenCard(it, scale, overdue = false, onToggle) } }
+                if (c.later.isNotEmpty() && c.overdue.isEmpty() && c.today.isEmpty()) item(key = "nothing-today") {
+                    Text(if (c.total > 0) "All done today 🎉" else "Nothing today", fontSize = (14 * scale).sp, color = Aurora.Muted, modifier = Modifier.padding(horizontal = 6.dp, vertical = 4.dp))
+                }
+                c.later.forEach { (day, slots) ->
+                    item(key = "d$day") { DayHeader(day, ui.date, scale) }
+                    items(slots, key = { "l" + it.key + day }) {  androidx.compose.foundation.layout.Box(motionItem()) {KitchenCard(it, scale, overdue = false, onToggle) } }
+                }
             }
         }
     }
 }
 
 @Composable
+private fun DayHeader(day: LocalDate, today: LocalDate, scale: Float) {
+    val label = if (day == today.plusDays(1)) "Tomorrow" else UkTime.shortDate(day)
+    Text(
+        label, fontFamily = HeadFont, fontWeight = FontWeight.Bold, fontSize = (15 * scale).sp, color = Aurora.Ink,
+        modifier = Modifier.padding(start = 6.dp, top = (10 * scale).dp, bottom = 2.dp),
+    )
+}
+
+@Composable
 private fun KitchenCard(s: Slot, scale: Float, overdue: Boolean, onToggle: (Slot) -> Unit) {
     val haptics = rememberHaptics()
     val accent = colourFor(s.categoryColour ?: s.ownerColour)
-    val bg by animateColorAsState(if (s.completed) Color(0xFFF0FAF4) else if (overdue) Color(0xFFFFF4F2) else Aurora.Card, label = "card-bg")
-    val ring by animateColorAsState(if (s.completed) DoneGreen else Color(0xFFC9C6D6), label = "ring")
+    val theme = Themes.current
+    val bg by animateColorAsState(
+        if (s.completed) statusColours(SlotStatus.Done).bg.copy(alpha = .6f).compositeOver(Aurora.Card)
+        else if (overdue) statusColours(SlotStatus.Overdue).bg.copy(alpha = .7f).compositeOver(Aurora.Card) else Aurora.Card,
+        label = "card-bg",
+    )
+    val ring by animateColorAsState(if (s.completed) DoneGreen else Aurora.Muted.copy(alpha = .45f), label = "ring")
+    val cardShape = RoundedCornerShape(minOf(16.dp * scale.coerceAtMost(1.3f), theme.radius))
     val circle = (30 * scale).dp
     Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp * scale.coerceAtMost(1.3f))).background(bg)
-            .border(1.dp, if (overdue && !s.completed) Color(0xFFF5C2BB) else Aurora.Border, RoundedCornerShape(16.dp * scale.coerceAtMost(1.3f)))
-            .clickable(role = Role.Checkbox, onClickLabel = if (s.completed) "Mark not done" else "Mark done") {
-                if (s.completed) haptics.undo() else haptics.complete()
-                onToggle(s)
-            }
+        Modifier.fillMaxWidth().themedCard(cardShape).clip(cardShape).background(bg)
+            .border(maxOf(1.dp, theme.borderWidth.coerceAtMost(2.5.dp)), if (overdue && !s.completed) statusColours(SlotStatus.Overdue).fg.copy(alpha = .35f) else Aurora.Border, cardShape)
+            .then(
+                // A Good Stuff plan is something to look forward to: it never needs a tick.
+                if (s.isGoodStuff) Modifier
+                else Modifier.clickable(role = Role.Checkbox, onClickLabel = if (s.completed) "Mark not done" else "Mark done") {
+                    if (s.completed) haptics.undo() else haptics.complete()
+                    onToggle(s)
+                },
+            )
             .padding(CARD_PAD_DP.dp * scale),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -337,11 +428,15 @@ private fun KitchenCard(s: Slot, scale: Float, overdue: Boolean, onToggle: (Slot
             )
         }
         Spacer(Modifier.width((10 * scale).dp))
+        if (s.isGoodStuff) {
+            Icon(Icons.Rounded.Favorite, "The Good Stuff", tint = Aurora.Violet, modifier = Modifier.size(circle * 0.8f))
+            return@Row
+        }
         Box(
-            Modifier.size(circle).clip(CircleShape).background(if (s.completed) DoneGreen else Color.Transparent).border((2 * scale.coerceAtLeast(1f)).dp, ring, CircleShape),
+            Modifier.size(circle).clip(if (theme.radius < 4.dp) RoundedCornerShape(3.dp) else CircleShape).background(if (s.completed) DoneGreen else Color.Transparent).border((2 * scale.coerceAtLeast(1f)).dp, ring, if (theme.radius < 4.dp) RoundedCornerShape(3.dp) else CircleShape),
             contentAlignment = Alignment.Center,
         ) {
-            if (s.completed) Icon(Icons.Rounded.Check, null, tint = Color.White, modifier = Modifier.size(circle * 0.7f))
+            if (s.completed) Icon(Icons.Rounded.Check, null, tint = OnStrong, modifier = Modifier.size(circle * 0.7f))
         }
     }
 }
@@ -363,7 +458,7 @@ private fun DisplayPrefs(p: KitchenPrefs, columnHeightDp: Float, vm: KitchenView
                         .clickable(role = Role.RadioButton) { vm.setSize(s) },
                     contentAlignment = Alignment.Center,
                 ) {
-                    Text(s.label, fontFamily = Poppins, fontWeight = FontWeight.Bold, fontSize = (11 + 3 * s.ordinal).coerceAtMost(20).sp, color = if (selected) Color.White else Aurora.Violet)
+                    Text(s.label, fontFamily = HeadFont, fontWeight = FontWeight.Bold, fontSize = (11 + 3 * s.ordinal).coerceAtMost(20).sp, color = if (selected) Aurora.OnAccent else Aurora.Violet)
                 }
             }
         }
@@ -373,9 +468,39 @@ private fun DisplayPrefs(p: KitchenPrefs, columnHeightDp: Float, vm: KitchenView
             Text("About $fits jobs fit in each column at this size", style = MaterialTheme.typography.bodyMedium, color = Aurora.Violet)
         }
         Spacer(Modifier.height(20.dp))
+        Text("How far ahead", style = MaterialTheme.typography.titleSmall, color = Aurora.Ink)
+        Text("Today's jobs always come first. Further ahead adds the days after, up to the end of the week, month or year.", style = MaterialTheme.typography.bodySmall, color = Aurora.Muted)
+        Spacer(Modifier.height(10.dp))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            KitchenAhead.entries.forEach { a ->
+                val selected = p.ahead == a
+                Box(
+                    Modifier.weight(1f).height(44.dp).clip(RoundedCornerShape(14.dp))
+                        .background(if (selected) Aurora.Violet else Aurora.VioletWash)
+                        .clickable(role = Role.RadioButton) { vm.setAhead(a) },
+                    contentAlignment = Alignment.Center,
+                ) { Text(a.label, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = if (selected) Aurora.OnAccent else Aurora.Violet, maxLines = 1) }
+            }
+        }
+        Spacer(Modifier.height(20.dp))
         PrefSwitch("Show done jobs", "Ticked jobs stay at the bottom of each column", p.showDone, vm::setShowDone)
         PrefSwitch("Show missed jobs", "Overdue jobs from earlier days go at the top", p.showOverdue, vm::setShowOverdue)
         PrefSwitch("Keep screen awake", "The screen won't sleep while the kitchen display is open", p.keepAwake, vm::setKeepAwake)
+        Spacer(Modifier.height(16.dp))
+        Text("Screensaver", style = MaterialTheme.typography.titleSmall, color = Aurora.Ink)
+        Text("Shows your slideshow photos, the time and what's next after a while without a touch. Tap to wake it.", style = MaterialTheme.typography.bodySmall, color = Aurora.Muted)
+        Spacer(Modifier.height(10.dp))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            listOf(5 to "5 min", 15 to "15 min", 30 to "30 min", 60 to "1 hour", 0 to "Never").forEach { (m, label) ->
+                val selected = p.screensaverMinutes == m
+                Box(
+                    Modifier.weight(1f).height(44.dp).clip(RoundedCornerShape(14.dp))
+                        .background(if (selected) Aurora.Violet else Aurora.VioletWash)
+                        .clickable(role = Role.RadioButton) { vm.setScreensaverMinutes(m) },
+                    contentAlignment = Alignment.Center,
+                ) { Text(label, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = if (selected) Aurora.OnAccent else Aurora.Violet, maxLines = 1) }
+            }
+        }
     }
 }
 

@@ -17,7 +17,8 @@ class PersonFilterTest {
     private val outsider = slot("ex", "shared")
     private val all = listOf(mine, either, jo, outsider)
 
-    @Test fun me() = assertEquals(listOf(mine, either), all.filter { PersonFilter.Me.matches(it, "me") })
+    // "Me" (the My tasks widget and chip) always includes everything in the Shared column.
+    @Test fun me() = assertEquals(listOf(mine, either, outsider), all.filter { PersonFilter.Me.matches(it, "me") })
     @Test fun shared() = assertEquals(listOf(either, outsider), all.filter { PersonFilter.Shared.matches(it, "me") })
     @Test fun person() = assertEquals(listOf(jo), all.filter { PersonFilter.Of("jo").matches(it, "me") })
     @Test fun keys() { listOf(PersonFilter.Me, PersonFilter.Shared, PersonFilter.Everyone, PersonFilter.Of("x")).forEach { assertEquals(it, PersonFilter.fromKey(it.key)) } }

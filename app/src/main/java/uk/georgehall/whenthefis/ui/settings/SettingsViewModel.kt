@@ -38,6 +38,8 @@ data class SettingsUi(
     val kioskAccount: Boolean = false,
     val kioskOverride: Boolean = false,
     val openingNotificationSettings: Boolean = false,
+    val themeId: String = "android14",
+    val chime: Boolean = true,
 )
 
 @HiltViewModel
@@ -49,7 +51,7 @@ class SettingsViewModel @Inject constructor(
     private val widgets: WidgetUpdater,
     val updater: uk.georgehall.whenthefis.update.AppUpdater,
 ) : ViewModel() {
-    private val _ui = MutableStateFlow(SettingsUi(isAdmin = store.current?.isAdmin == true, baseUrl = store.baseUrl, remindersHere = store.remindersEnabled, widgetPerson = store.widgetPerson, autoUpdateCheck = store.autoUpdateCheck, autoUpdateDownload = store.autoUpdateDownload, kioskAccount = store.kioskAccount, kioskOverride = store.kioskOverride))
+    private val _ui = MutableStateFlow(SettingsUi(isAdmin = store.current?.isAdmin == true, baseUrl = store.baseUrl, remindersHere = store.remindersEnabled, widgetPerson = store.widgetPerson, autoUpdateCheck = store.autoUpdateCheck, autoUpdateDownload = store.autoUpdateDownload, kioskAccount = store.kioskAccount, kioskOverride = store.kioskOverride, themeId = store.themeId, chime = store.chimeEnabled))
     val ui = _ui.asStateFlow()
     private val events = Channel<String>(Channel.BUFFERED)
     val messages = events.receiveAsFlow()
@@ -130,6 +132,15 @@ class SettingsViewModel @Inject constructor(
     fun installUpdate(m: uk.georgehall.whenthefis.update.UpdateManifest) { updater.undismiss(); viewModelScope.launch { updater.downloadAndInstall(m) } }
     fun setAutoUpdateCheck(v: Boolean) { store.autoUpdateCheck = v; _ui.update { it.copy(autoUpdateCheck = v) } }
     fun setAutoUpdateDownload(v: Boolean) { store.autoUpdateDownload = v; _ui.update { it.copy(autoUpdateDownload = v) } }
+
+    fun setTheme(id: String) {
+        val t = uk.georgehall.whenthefis.ui.theme.Themes.byId(id)
+        store.themeId = t.id
+        uk.georgehall.whenthefis.ui.theme.Themes.current = t
+        _ui.update { it.copy(themeId = t.id) }
+        viewModelScope.launch { widgets.updateAll() }
+    }
+    fun setChime(v: Boolean) { store.chimeEnabled = v; _ui.update { it.copy(chime = v) } }
 
     fun setWidgetPerson(p: String) {
         store.widgetPerson = p

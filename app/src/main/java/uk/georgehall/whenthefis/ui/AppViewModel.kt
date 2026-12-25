@@ -39,7 +39,9 @@ class AppViewModel @Inject constructor(
     private val account: AccountRepository,
     private val sync: SyncScheduler,
     private val tokens: PushTokens,
+    @dagger.hilt.android.qualifiers.ApplicationContext private val tokensContext: android.content.Context,
     val updater: AppUpdater,
+    private val goodStuff: uk.georgehall.whenthefis.data.repo.GoodStuffRepository,
     events: AuthEvents,
 ) : ViewModel() {
     val signedIn: StateFlow<Boolean> = store.session.map { it != null }.stateIn(viewModelScope, SharingStarted.Eagerly, store.current != null)
@@ -58,6 +60,9 @@ class AppViewModel @Inject constructor(
 
     private var lastForegroundSync = 0L
 
+    val goodStuffOn: StateFlow<Boolean> = goodStuff.capabilities.map { it?.features?.goodStuff == true }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, false)
+
     init {
         viewModelScope.launch {
             // Show cached data straight away; never block the splash on the network.
@@ -69,6 +74,7 @@ class AppViewModel @Inject constructor(
             }
         }
         viewModelScope.launch { events.events.collect { _sessionExpired.value = true; hub.wipe() } }
+        if (store.current != null) viewModelScope.launch { goodStuff.loadCapabilities() }
     }
 
     val updateState: StateFlow<UpdateState> = updater.state
@@ -84,6 +90,7 @@ class AppViewModel @Inject constructor(
         if (now - lastForegroundSync < 60_000) return
         lastForegroundSync = now
         viewModelScope.launch { hub.bootstrap() }
+        viewModelScope.launch { goodStuff.loadCapabilities(); goodStuff.notifyChanged() }
         ensurePushRegistered()
     }
 
@@ -92,6 +99,7 @@ class AppViewModel @Inject constructor(
         lastForegroundSync = System.currentTimeMillis()
         sync.schedulePeriodic()
         viewModelScope.launch { hub.bootstrap() }
+        viewModelScope.launch { goodStuff.loadCapabilities() }
         ensurePushRegistered(force = true)
     }
 
@@ -125,6 +133,20 @@ class AppViewModel @Inject constructor(
     fun installUpdate(m: UpdateManifest) { viewModelScope.launch { updater.downloadAndInstall(m) } }
     fun dismissUpdate(m: UpdateManifest) = updater.dismiss(m)
     fun checkForUpdate() { viewModelScope.launch { updater.check() } }
+
+    /** True once per install, on Android 13+, while notifications aren't allowed yet. */
+    fun shouldAskNotificationPermission(): Boolean {
+        if (android.os.Build.VERSION.SDK_INT < 33 || store.askedNotificationPermission) return false
+        val ctx = tokensContext
+        val granted = androidx.core.content.ContextCompat.checkSelfPermission(ctx, android.Manifest.permission.POST_NOTIFICATIONS) == android.content.pm.PackageManager.PERMISSION_GRANTED
+        if (granted) store.askedNotificationPermission = true
+        return !granted
+    }
+
+    fun onNotificationPermission(granted: Boolean) {
+        store.askedNotificationPermission = true
+        if (granted) ensurePushRegistered(force = true)
+    }
 
     fun dismissExpired() { _sessionExpired.value = false }
 }

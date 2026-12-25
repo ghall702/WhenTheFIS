@@ -1,0 +1,594 @@
+{
+  "_about": "Synthetic examples only. Fixed UK test clock: Wednesday 10 June 2026, 09:00 BST (08:00 UTC). Every response is wrapped as { data } or { error, code }.",
+  "clock": {
+    "now": "2026-06-10T08:00:00.000Z",
+    "today": "2026-06-10",
+    "timezone": "Europe/London"
+  },
+  "capabilities": {
+    "data": {
+      "contract_version": "1.5.0",
+      "features": {
+        "good_stuff": true,
+        "ideas": true,
+        "memories": true,
+        "memory_photos": true,
+        "idle_display": true,
+        "shared_summary": true,
+        "occurrence_edits": false,
+        "multi_day_events": false,
+        "households": "single"
+      },
+      "limits": {
+        "title_max": 200,
+        "notes_max": 5000,
+        "memory_note_max": 2000,
+        "page_max": 100,
+        "horizon_days": 730,
+        "max_dates_per_repeating_plan": 60,
+        "memory_photo_max_bytes": 10000000,
+        "memory_photo_max_megapixels": 12.5,
+        "memory_photo_stored_max_edge": 2048,
+        "memory_photo_url_seconds": 3600
+      }
+    }
+  },
+  "capabilities_feature_unavailable": {
+    "data": {
+      "contract_version": "1.5.0",
+      "features": {
+        "good_stuff": true,
+        "ideas": true,
+        "memories": true,
+        "memory_photos": false,
+        "idle_display": true,
+        "shared_summary": false,
+        "occurrence_edits": false,
+        "multi_day_events": false,
+        "households": "single"
+      },
+      "limits": {}
+    }
+  },
+  "home_populated": {
+    "data": {
+      "items": [
+        {
+          "occurrence_key": "11111111-1111-4111-8111-111111111111:2026-06-10",
+          "appointment_id": "11111111-1111-4111-8111-111111111111",
+          "title": "Day at the coast",
+          "date": "2026-06-10",
+          "time": null,
+          "days_until": 0,
+          "recurring": false,
+          "revision": 1
+        },
+        {
+          "occurrence_key": "22222222-2222-4222-8222-222222222222:2026-06-12",
+          "appointment_id": "22222222-2222-4222-8222-222222222222",
+          "title": "Film night",
+          "date": "2026-06-12",
+          "time": "19:30",
+          "days_until": 2,
+          "recurring": true,
+          "revision": 3
+        },
+        {
+          "occurrence_key": "55555555-5555-4555-8555-555555555555:2026-10-08",
+          "appointment_id": "55555555-5555-4555-8555-555555555555",
+          "title": "Holiday",
+          "date": "2026-10-08",
+          "time": null,
+          "days_until": 120,
+          "recurring": false,
+          "revision": 1
+        }
+      ],
+      "refresh": {
+        "server_time": "2026-06-10T08:00:00.000Z",
+        "today": "2026-06-10",
+        "timezone": "Europe/London",
+        "next_refresh_at": "2026-06-10T23:00:00.000Z"
+      },
+      "summary": {
+        "today": 2,
+        "this_week": 9,
+        "this_month": 31,
+        "week_starts": "2026-06-08",
+        "month_starts": "2026-06-01",
+        "available": true
+      }
+    }
+  },
+  "home_empty": {
+    "data": {
+      "items": [],
+      "refresh": {
+        "server_time": "2026-06-10T08:00:00.000Z",
+        "today": "2026-06-10",
+        "timezone": "Europe/London",
+        "next_refresh_at": "2026-06-10T23:00:00.000Z"
+      },
+      "summary": {
+        "today": 0,
+        "this_week": 0,
+        "this_month": 0,
+        "week_starts": "2026-06-08",
+        "month_starts": "2026-06-01",
+        "available": true
+      }
+    }
+  },
+  "upcoming_page": {
+    "data": {
+      "items": [
+        {
+          "occurrence_key": "11111111-1111-4111-8111-111111111111:2026-06-10",
+          "appointment_id": "11111111-1111-4111-8111-111111111111",
+          "title": "Day at the coast",
+          "date": "2026-06-10",
+          "time": null,
+          "days_until": 0,
+          "recurring": false,
+          "revision": 1
+        },
+        {
+          "occurrence_key": "22222222-2222-4222-8222-222222222222:2026-06-12",
+          "appointment_id": "22222222-2222-4222-8222-222222222222",
+          "title": "Film night",
+          "date": "2026-06-12",
+          "time": "19:30",
+          "days_until": 2,
+          "recurring": true,
+          "revision": 3
+        }
+      ],
+      "next_cursor": "MjAyNi0wNi0xMnwxMTk6MzB8MjIyMjIyMjItMjIyMi00MjIyLTgyMjItMjIyMjIyMjIyMjIy",
+      "end": false,
+      "horizon_days": 730,
+      "truncated_at_horizon": true,
+      "refresh": {
+        "server_time": "2026-06-10T08:00:00.000Z",
+        "today": "2026-06-10",
+        "timezone": "Europe/London",
+        "next_refresh_at": "2026-06-10T23:00:00.000Z"
+      }
+    }
+  },
+  "past_page": {
+    "data": {
+      "items": [
+        {
+          "occurrence_key": "22222222-2222-4222-8222-222222222222:2026-06-05",
+          "appointment_id": "22222222-2222-4222-8222-222222222222",
+          "title": "Film night",
+          "date": "2026-06-05",
+          "time": "19:30",
+          "days_until": -5,
+          "recurring": true,
+          "revision": 3,
+          "days_ago": 5,
+          "memory": {
+            "exists": true,
+            "has_note": true,
+            "has_photo": true,
+            "hidden": false,
+            "revision": 2,
+            "note": "Laughed all evening"
+          }
+        },
+        {
+          "occurrence_key": "22222222-2222-4222-8222-222222222222:2026-05-29",
+          "appointment_id": "22222222-2222-4222-8222-222222222222",
+          "title": "Film night",
+          "date": "2026-05-29",
+          "time": "19:30",
+          "days_until": -12,
+          "recurring": true,
+          "revision": 3,
+          "days_ago": 12,
+          "memory": {
+            "exists": false,
+            "has_note": false,
+            "has_photo": false,
+            "hidden": false,
+            "revision": null,
+            "note": null
+          }
+        }
+      ],
+      "next_cursor": null,
+      "end": true,
+      "horizon_days": 730,
+      "truncated_at_horizon": false
+    }
+  },
+  "ideas_list": {
+    "data": [
+      {
+        "id": "33333333-3333-4333-8333-333333333333",
+        "title": "Picnic by the river",
+        "notes": "Bring cake",
+        "state": "active",
+        "task_id": null,
+        "created_by": "44444444-4444-4444-8444-444444444444",
+        "revision": 1,
+        "created_at": "2026-06-01T09:00:00+00:00",
+        "updated_at": "2026-06-10T08:00:00+00:00"
+      }
+    ]
+  },
+  "create_idea_request": {
+    "title": "Picnic by the river",
+    "notes": "Bring cake"
+  },
+  "create_idea_response": {
+    "data": {
+      "id": "33333333-3333-4333-8333-333333333333",
+      "title": "Picnic by the river",
+      "notes": "Bring cake",
+      "state": "active",
+      "task_id": null,
+      "created_by": "44444444-4444-4444-8444-444444444444",
+      "revision": 1,
+      "created_at": "2026-06-01T09:00:00+00:00",
+      "updated_at": "2026-06-10T08:00:00+00:00"
+    }
+  },
+  "schedule_idea_request": {
+    "date": "2026-06-20",
+    "time": "10:30",
+    "assignee_type": "either",
+    "expected_revision": 1
+  },
+  "schedule_idea_response": {
+    "data": {
+      "idea": {
+        "id": "33333333-3333-4333-8333-333333333333",
+        "title": "Picnic by the river",
+        "notes": "Bring cake",
+        "state": "scheduled",
+        "task_id": "11111111-1111-4111-8111-111111111111",
+        "created_by": "44444444-4444-4444-8444-444444444444",
+        "revision": 2,
+        "created_at": "2026-06-01T09:00:00+00:00",
+        "updated_at": "2026-06-10T08:00:00+00:00"
+      },
+      "appointment": {
+        "id": "11111111-1111-4111-8111-111111111111",
+        "title": "Picnic by the river",
+        "notes": "Bring cake",
+        "category_id": null,
+        "assignee_type": "either",
+        "assignee_id": null,
+        "waiting_on_id": null,
+        "recurrence": {
+          "type": "none"
+        },
+        "start_date": "2026-06-20",
+        "due_time": "10:30:00",
+        "end_date": null,
+        "pause_from": null,
+        "pause_until": null,
+        "reminder_minutes": null,
+        "reminder_offsets": null,
+        "kind": "appointment",
+        "archived": false,
+        "is_good_stuff": true,
+        "display_on_idle": false,
+        "revision": 1,
+        "created_by": "44444444-4444-4444-8444-444444444444",
+        "created_at": "2026-06-10T08:00:00+00:00",
+        "updated_at": "2026-06-10T08:00:00+00:00"
+      },
+      "already_scheduled": false
+    }
+  },
+  "schedule_idea_second_device": {
+    "data": {
+      "idea": {
+        "id": "33333333-3333-4333-8333-333333333333",
+        "title": "Picnic by the river",
+        "notes": "Bring cake",
+        "state": "scheduled",
+        "task_id": "11111111-1111-4111-8111-111111111111",
+        "created_by": "44444444-4444-4444-8444-444444444444",
+        "revision": 2,
+        "created_at": "2026-06-01T09:00:00+00:00",
+        "updated_at": "2026-06-10T08:00:00+00:00"
+      },
+      "appointment": {
+        "id": "11111111-1111-4111-8111-111111111111",
+        "title": "Picnic by the river",
+        "notes": "Bring cake",
+        "category_id": null,
+        "assignee_type": "either",
+        "assignee_id": null,
+        "waiting_on_id": null,
+        "recurrence": {
+          "type": "none"
+        },
+        "start_date": "2026-06-20",
+        "due_time": "10:30:00",
+        "end_date": null,
+        "pause_from": null,
+        "pause_until": null,
+        "reminder_minutes": null,
+        "reminder_offsets": null,
+        "kind": "appointment",
+        "archived": false,
+        "is_good_stuff": true,
+        "display_on_idle": false,
+        "revision": 1,
+        "created_by": "44444444-4444-4444-8444-444444444444",
+        "created_at": "2026-06-10T08:00:00+00:00",
+        "updated_at": "2026-06-10T08:00:00+00:00"
+      },
+      "already_scheduled": true
+    }
+  },
+  "appointment_normal": {
+    "data": {
+      "id": "22222222-2222-4222-8222-222222222222",
+      "title": "Dentist",
+      "notes": null,
+      "category_id": null,
+      "assignee_type": "either",
+      "assignee_id": null,
+      "waiting_on_id": null,
+      "recurrence": {
+        "type": "none"
+      },
+      "start_date": "2026-06-20",
+      "due_time": "10:30:00",
+      "end_date": null,
+      "pause_from": null,
+      "pause_until": null,
+      "reminder_minutes": null,
+      "reminder_offsets": null,
+      "kind": "appointment",
+      "archived": false,
+      "is_good_stuff": false,
+      "display_on_idle": false,
+      "revision": 1,
+      "created_by": "44444444-4444-4444-8444-444444444444",
+      "created_at": "2026-06-10T08:00:00+00:00",
+      "updated_at": "2026-06-10T08:00:00+00:00"
+    }
+  },
+  "appointment_featured": {
+    "data": {
+      "id": "11111111-1111-4111-8111-111111111111",
+      "title": "Day at the coast",
+      "notes": null,
+      "category_id": null,
+      "assignee_type": "either",
+      "assignee_id": null,
+      "waiting_on_id": null,
+      "recurrence": {
+        "type": "none"
+      },
+      "start_date": "2026-06-20",
+      "due_time": "10:30:00",
+      "end_date": null,
+      "pause_from": null,
+      "pause_until": null,
+      "reminder_minutes": null,
+      "reminder_offsets": null,
+      "kind": "appointment",
+      "archived": false,
+      "is_good_stuff": true,
+      "display_on_idle": true,
+      "revision": 1,
+      "created_by": "44444444-4444-4444-8444-444444444444",
+      "created_at": "2026-06-10T08:00:00+00:00",
+      "updated_at": "2026-06-10T08:00:00+00:00"
+    }
+  },
+  "create_featured_appointment_request": {
+    "title": "Day at the coast",
+    "kind": "appointment",
+    "assignee_type": "either",
+    "start_date": "2026-06-20",
+    "due_time": "10:30",
+    "is_good_stuff": true,
+    "display_on_idle": true
+  },
+  "unfeature_request": {
+    "is_good_stuff": false,
+    "expected_revision": 1
+  },
+  "cancel_appointment_request": {
+    "archived": true
+  },
+  "memory_empty": {
+    "data": {
+      "occurrence_key": "22222222-2222-4222-8222-222222222222:2026-05-29",
+      "appointment_id": "22222222-2222-4222-8222-222222222222",
+      "date": "2026-05-29",
+      "exists": false,
+      "note": null,
+      "has_photo": false,
+      "photo_url": null,
+      "photo_url_expires_in_seconds": null,
+      "hidden": false,
+      "revision": null,
+      "updated_at": null
+    }
+  },
+  "save_memory_request": {
+    "note": "Laughed all evening",
+    "expected_revision": 0
+  },
+  "memory_with_photo": {
+    "data": {
+      "occurrence_key": "22222222-2222-4222-8222-222222222222:2026-06-05",
+      "appointment_id": "22222222-2222-4222-8222-222222222222",
+      "date": "2026-06-05",
+      "exists": true,
+      "note": "Laughed all evening",
+      "has_photo": true,
+      "photo_url": "https://example.invalid/private-link-valid-one-hour",
+      "photo_url_expires_in_seconds": 3600,
+      "hidden": false,
+      "revision": 2,
+      "updated_at": "2026-06-06T08:00:00+00:00"
+    }
+  },
+  "summary": {
+    "data": {
+      "today": 2,
+      "this_week": 9,
+      "this_month": 31,
+      "week_starts": "2026-06-08",
+      "month_starts": "2026-06-01",
+      "available": true
+    }
+  },
+  "idle_opted_in": {
+    "data": {
+      "enabled": true,
+      "items": [
+        {
+          "title": "Day at the coast",
+          "date": "2026-06-10",
+          "days_until": 0
+        }
+      ],
+      "refresh": {
+        "server_time": "2026-06-10T08:00:00.000Z",
+        "today": "2026-06-10",
+        "timezone": "Europe/London",
+        "next_refresh_at": "2026-06-10T23:00:00.000Z"
+      }
+    }
+  },
+  "idle_disabled": {
+    "data": {
+      "enabled": false,
+      "items": [],
+      "refresh": {
+        "server_time": "2026-06-10T08:00:00.000Z",
+        "today": "2026-06-10",
+        "timezone": "Europe/London",
+        "next_refresh_at": "2026-06-10T23:00:00.000Z"
+      }
+    }
+  },
+  "slideshow_photo": {
+    "data": {
+      "id": "66666666-6666-4666-8666-666666666666",
+      "slide_url": "https://example.invalid/slide",
+      "thumb_url": "https://example.invalid/thumb",
+      "original_url": "https://example.invalid/original",
+      "urls_expire_at": "2026-06-11T08:00:00.000Z",
+      "slide_width": 3840,
+      "slide_height": 2160,
+      "original_width": 4032,
+      "original_height": 3024,
+      "crop": {
+        "x": 0,
+        "y": 378,
+        "width": 4032,
+        "height": 2268
+      },
+      "uploaded_by": "44444444-4444-4444-8444-444444444444",
+      "created_at": "2026-06-10T08:00:00+00:00",
+      "updated_at": "2026-06-10T08:00:00+00:00"
+    }
+  },
+  "slideshow_recrop_request": {
+    "crop": {
+      "x": 400,
+      "y": 300,
+      "width": 3200
+    }
+  },
+  "errors": {
+    "validation": {
+      "status": 400,
+      "body": {
+        "error": "Invalid input",
+        "code": "validation_failed",
+        "issues": [
+          {
+            "path": [
+              "title"
+            ],
+            "message": "Give the idea a title"
+          }
+        ]
+      }
+    },
+    "flag_on_task": {
+      "status": 400,
+      "body": {
+        "error": "Only appointments can be marked as something to look forward to",
+        "code": "validation_failed"
+      }
+    },
+    "future_memory": {
+      "status": 400,
+      "body": {
+        "error": "A memory can only be added once the day has arrived",
+        "code": "validation_failed"
+      }
+    },
+    "auth_failure": {
+      "status": 401,
+      "body": {
+        "error": "Unauthorized",
+        "code": "unauthorized"
+      }
+    },
+    "token_expired": {
+      "status": 401,
+      "body": {
+        "error": "Sign-in expired",
+        "code": "token_expired"
+      }
+    },
+    "pending_approval": {
+      "status": 403,
+      "body": {
+        "error": "Waiting for approval",
+        "code": "pending_approval"
+      }
+    },
+    "not_found": {
+      "status": 404,
+      "body": {
+        "error": "Not found",
+        "code": "not_found"
+      }
+    },
+    "stale_version": {
+      "status": 409,
+      "body": {
+        "error": "this idea was changed on another device; fetch it again",
+        "code": "stale_version"
+      }
+    },
+    "conflict_archived_idea": {
+      "status": 409,
+      "body": {
+        "error": "this idea is archived; restore it first",
+        "code": "conflict"
+      }
+    },
+    "idempotency_key_reused": {
+      "status": 409,
+      "body": {
+        "error": "This Idempotency-Key was already used for a different request",
+        "code": "conflict"
+      }
+    },
+    "photo_too_large": {
+      "status": 413,
+      "body": {
+        "error": "Photo file is too large",
+        "code": "payload_too_large"
+      }
+    }
+  }
+}

@@ -34,6 +34,8 @@ data class SlotEntity(
     val completedBy: String?,
     /** True while a local tick/untick has not reached the server yet. */
     val pending: Boolean = false,
+    /** A Good Stuff plan: something to look forward to, never a chore to tick. */
+    val isGoodStuff: Boolean = false,
 )
 
 @Entity(tableName = "tasks")
@@ -59,6 +61,8 @@ data class TaskEntity(
     val reminderOffsets: String? = null,
     val pauseFrom: String? = null,
     val pauseUntil: String? = null,
+    val isGoodStuff: Boolean = false,
+    val displayOnIdle: Boolean = false,
 )
 
 @Entity(tableName = "people")

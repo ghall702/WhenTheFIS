@@ -18,6 +18,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Archive
+import androidx.compose.material.icons.rounded.HeartBroken
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.MoreVert
@@ -99,6 +100,7 @@ class TaskDetailViewModel @Inject constructor(
     saved: SavedStateHandle,
     private val hub: HubRepository,
     private val actions: SlotActions,
+    private val goodStuff: uk.georgehall.whenthefis.data.repo.GoodStuffRepository,
 ) : ViewModel() {
     val id: String = checkNotNull(saved["id"])
     private val requestedDate: String? = saved["date"]
@@ -137,6 +139,9 @@ class TaskDetailViewModel @Inject constructor(
         actions.handOver(id, to, date.value, until, perm, date.value).onSuccess { events.send("Handed over"); load() }.onFailure { events.send(it.userMessage) }
     }
     fun cancelTransfer(tid: String) = viewModelScope.launch { hub.cancelTransfer(tid).onSuccess { events.send("Hand-over cancelled"); hub.bootstrap(); load() }.onFailure { events.send(it.userMessage) } }
+    fun unfeature() = viewModelScope.launch {
+        goodStuff.unfeature(id).onSuccess { events.send("Taken out of The Good Stuff"); hub.bootstrap(); load() }.onFailure { events.send(it.userMessage) }
+    }
     fun archive(a: Boolean) = viewModelScope.launch { hub.setArchived(id, a).onSuccess { events.send(if (a) "Archived" else "Restored"); load() }.onFailure { events.send(it.userMessage) } }
     fun delete(onDone: () -> Unit) = viewModelScope.launch { hub.deleteTask(id).onSuccess { onDone() }.onFailure { events.send(it.userMessage) } }
 }
@@ -167,7 +172,8 @@ fun TaskDetailScreen(onBack: () -> Unit, onEdit: (String) -> Unit, vm: TaskDetai
                         IconButton({ menu = true }) { Icon(Icons.Rounded.MoreVert, "More") }
                         DropdownMenu(menu, { menu = false }) {
                             DropdownMenuItem({ Text("Hand over…") }, { menu = false; handOver = true }, leadingIcon = { Icon(Icons.Rounded.SwapHoriz, null) })
-                            DropdownMenuItem({ Text(if (t.archived) "Restore" else "Archive") }, { menu = false; vm.archive(!t.archived) }, leadingIcon = { Icon(if (t.archived) Icons.Rounded.Unarchive else Icons.Rounded.Archive, null) })
+                            if (t.isGoodStuff) DropdownMenuItem({ Text("Remove from The Good Stuff") }, { menu = false; vm.unfeature() }, leadingIcon = { Icon(Icons.Rounded.HeartBroken, null) })
+                            DropdownMenuItem({ Text(if (t.archived) "Restore" else if (t.kind == "appointment") "Cancel (archive)" else "Archive") }, { menu = false; vm.archive(!t.archived) }, leadingIcon = { Icon(if (t.archived) Icons.Rounded.Unarchive else Icons.Rounded.Archive, null) })
                             DropdownMenuItem({ Text("Delete permanently", color = MaterialTheme.colorScheme.error) }, { menu = false; confirmDelete = true }, leadingIcon = { Icon(Icons.Rounded.Delete, null, tint = MaterialTheme.colorScheme.error) })
                         }
                     }
@@ -188,6 +194,7 @@ fun TaskDetailScreen(onBack: () -> Unit, onEdit: (String) -> Unit, vm: TaskDetai
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 cat?.let { Chip(it.name, it.colour) }
                 Chip(t.kind.replaceFirstChar { it.uppercase() }, fg = Aurora.Violet)
+                if (t.isGoodStuff) Chip("The Good Stuff", fg = Aurora.Violet)
                 if (t.archived) Chip("Archived", fg = Aurora.Muted)
             }
             Spacer(Modifier.height(8.dp))
@@ -283,7 +290,7 @@ fun TaskDetailScreen(onBack: () -> Unit, onEdit: (String) -> Unit, vm: TaskDetai
     if (confirmDelete) AlertDialog(
         onDismissRequest = { confirmDelete = false },
         title = { Text("Delete permanently?") },
-        text = { Text("\"${t?.title.orEmpty()}\" and all of its completion history will be removed for everyone. This can't be undone.\n\nTo just hide it and keep the history, use Archive instead.") },
+        text = { Text("\"${t?.title.orEmpty()}\" and all of its completion history will be removed for everyone" + (if (t?.isGoodStuff == true) ", along with its Happy memories and photos" else "") + ". This can't be undone.\n\nTo just hide it and keep the history, use " + (if (t?.kind == "appointment") "Cancel (archive)" else "Archive") + " instead.") },
         confirmButton = { TextButton({ confirmDelete = false; vm.delete(onBack) }) { Text("Delete permanently", color = MaterialTheme.colorScheme.error) } },
         dismissButton = { TextButton({ confirmDelete = false }) { Text("Cancel") } },
     )

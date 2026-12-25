@@ -32,6 +32,9 @@ data class TaskDraft(
     val steps: List<String> = emptyList(),
     val pauseFrom: String? = null,
     val pauseUntil: String? = null,
+    /** Good Stuff: only for appointments. [displayOnIdle] needs [isGoodStuff]. */
+    val isGoodStuff: Boolean = false,
+    val displayOnIdle: Boolean = false,
 ) {
     val isValid get() = title.isNotBlank() && (assigneeType != "person" || assigneeId != null) &&
         (recurrence.type != "weekdays" || recurrence.days.isNotEmpty())
@@ -69,7 +72,14 @@ data class TaskDraft(
         put("steps", JsonArray(nSteps.map { JsonPrimitive(it) }))
         if (pauseFrom != null) put("pause_from", pauseFrom)
         if (pauseUntil != null) put("pause_until", pauseUntil)
+        if (kind == "appointment" && isGoodStuff) {
+            put("is_good_stuff", true)
+            put("display_on_idle", displayOnIdle)
+        }
     }
+
+    private val nGood get() = kind == "appointment" && isGoodStuff
+    private val nIdle get() = nGood && displayOnIdle
 
     /**
      * Body for PATCH /tasks/{id}: only the fields that differ from [original] (the task as loaded).
@@ -94,6 +104,11 @@ data class TaskDraft(
         if (nSteps != original.nSteps) put("steps", JsonArray(nSteps.map { JsonPrimitive(it) }))
         if (pauseFrom != original.pauseFrom) put("pause_from", pauseFrom)
         if (pauseUntil != original.pauseUntil) put("pause_until", pauseUntil)
+        // Leaving appointments clears both flags on the server by itself, so only send them for appointments.
+        if (kind == "appointment") {
+            if (nGood != original.nGood) put("is_good_stuff", nGood)
+            if (nIdle != original.nIdle) put("display_on_idle", nIdle)
+        }
     }
 
     companion object {

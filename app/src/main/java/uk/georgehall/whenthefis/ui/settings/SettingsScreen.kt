@@ -7,6 +7,7 @@ import android.provider.Settings
 import android.content.Intent
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.material.icons.rounded.Kitchen
+import androidx.compose.material.icons.rounded.Slideshow
 import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Build
@@ -78,7 +79,7 @@ import uk.georgehall.whenthefis.ui.theme.PALETTE
 import uk.georgehall.whenthefis.ui.theme.colourFor
 
 @Composable
-fun SettingsScreen(onLogout: () -> Unit, onKitchen: () -> Unit = {}, vm: SettingsViewModel = hiltViewModel()) {
+fun SettingsScreen(onLogout: () -> Unit, onKitchen: () -> Unit = {}, onSlideshow: () -> Unit = {}, vm: SettingsViewModel = hiltViewModel()) {
     val ui by vm.ui.collectAsStateWithLifecycle()
     val ctx = LocalContext.current
     val snackbar = LocalSnackbar.current
@@ -119,12 +120,21 @@ fun SettingsScreen(onLogout: () -> Unit, onKitchen: () -> Unit = {}, vm: Setting
                     PALETTE.forEach { c ->
                         Box(
                             Modifier.size(34.dp).clip(CircleShape).background(colourFor(c)).clickable { vm.setColour(c) }
-                                .then(if (p?.colour == c) Modifier.border(3.dp, Color.White, CircleShape).border(5.dp, colourFor(c).copy(alpha = .4f), CircleShape) else Modifier),
+                                .then(if (p?.colour == c) Modifier.border(3.dp, Aurora.Card, CircleShape).border(5.dp, colourFor(c).copy(alpha = .4f), CircleShape) else Modifier),
                             contentAlignment = Alignment.Center,
-                        ) { if (p?.colour == c) Icon(Icons.Rounded.Check, c, tint = Color.White, modifier = Modifier.size(18.dp)) }
+                        ) { if (p?.colour == c) Icon(Icons.Rounded.Check, c, tint = uk.georgehall.whenthefis.ui.theme.OnStrong, modifier = Modifier.size(18.dp)) }
                     }
                 }
             }
+        }
+
+        SectionHeader("Appearance")
+        Text("Pick a look for the whole app, the kitchen display and the widgets. You can change it any time.", style = MaterialTheme.typography.bodySmall, color = Aurora.Muted)
+        Spacer(Modifier.height(10.dp))
+        ThemePicker(ui.themeId, vm::setTheme)
+        Spacer(Modifier.height(10.dp))
+        AuroraCard(Modifier.fillMaxWidth()) {
+            Toggle("Chime when a job is done", "A short, gentle sound when you tick something off. Quiet when the phone is on silent.", ui.chime, vm::setChime)
         }
 
         SectionHeader("Notifications")
@@ -155,10 +165,14 @@ fun SettingsScreen(onLogout: () -> Unit, onKitchen: () -> Unit = {}, vm: Setting
             }
         }
 
+        ReliableReminders()
+
         SectionHeader("Kitchen display")
         Text("A full-screen board with a column for each person and Shared. Great on a tablet on the wall.", style = MaterialTheme.typography.bodySmall, color = Aurora.Muted)
         Spacer(Modifier.height(8.dp))
         GhostPillButton("Open kitchen display", onKitchen, Modifier.fillMaxWidth(), icon = Icons.Rounded.Kitchen)
+        androidx.compose.foundation.layout.Spacer(Modifier.height(8.dp))
+        GhostPillButton("Slideshow photos", onSlideshow, Modifier.fillMaxWidth(), icon = Icons.Rounded.Slideshow)
         Spacer(Modifier.height(10.dp))
         AuroraCard(Modifier.fillMaxWidth()) {
             Toggle(

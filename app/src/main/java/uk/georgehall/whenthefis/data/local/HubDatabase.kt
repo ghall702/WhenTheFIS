@@ -18,7 +18,7 @@ class Converters {
 
 @Database(
     entities = [SlotEntity::class, TaskEntity::class, PersonEntity::class, CategoryEntity::class, PendingOpEntity::class, MetaEntity::class],
-    version = 2,
+    version = 3,
     exportSchema = true,
 )
 @TypeConverters(Converters::class)
@@ -33,6 +33,15 @@ abstract class HubDatabase : RoomDatabase() {
                 db.execSQL("ALTER TABLE tasks ADD COLUMN reminderOffsets TEXT")
                 db.execSQL("ALTER TABLE tasks ADD COLUMN pauseFrom TEXT")
                 db.execSQL("ALTER TABLE tasks ADD COLUMN pauseUntil TEXT")
+            }
+        }
+
+        /** 1.3.0: The Good Stuff flags on cached slots and tasks. */
+        val MIGRATION_2_3 = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE slots ADD COLUMN isGoodStuff INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE tasks ADD COLUMN isGoodStuff INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE tasks ADD COLUMN displayOnIdle INTEGER NOT NULL DEFAULT 0")
             }
         }
     }

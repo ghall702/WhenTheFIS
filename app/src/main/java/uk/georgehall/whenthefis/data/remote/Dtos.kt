@@ -140,6 +140,10 @@ data class TaskDto(
     @SerialName("next_due") val nextDue: String? = null,
     val transfers: List<TransferDto>? = null,
     @SerialName("upcoming_dates") val upcomingDates: List<String>? = null,
+    /** Good Stuff: only ever true on appointments. Leisure is never guessed from anything else. */
+    @SerialName("is_good_stuff") val isGoodStuff: Boolean = false,
+    @SerialName("display_on_idle") val displayOnIdle: Boolean = false,
+    val revision: Int? = null,
 )
 
 /** One tick box on the checklist (a task occurrence, or one per person for "both" tasks). */
@@ -170,6 +174,8 @@ data class SlotDto(
     val completed: Boolean = false,
     @SerialName("completed_by") val completedBy: String? = null,
     @SerialName("completed_at") val completedAt: String? = null,
+    @SerialName("is_good_stuff") val isGoodStuff: Boolean = false,
+    @SerialName("display_on_idle") val displayOnIdle: Boolean = false,
 )
 
 @Serializable
