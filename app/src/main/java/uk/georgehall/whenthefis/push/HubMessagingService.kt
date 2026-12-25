@@ -39,6 +39,12 @@ class HubMessagingService : FirebaseMessagingService() {
                     val t = runCatching { kotlinx.coroutines.runBlocking { dao.dueTimeFor(p.taskId!!, p.dueDate!!) } }.getOrNull()
                     if (t != null) p = p.copy(dueTime = t.take(5))
                 }
+                // A repeat nudge stays until the next one is due (plus a little slack in case it's late), rather than
+                // the server's one hour, so there's always one showing until the job's ticked.
+                if (p.repeat && p.taskId != null) {
+                    val every = runCatching { kotlinx.coroutines.runBlocking { dao.task(p.taskId!!)?.reminderRepeatMinutes } }.getOrNull()
+                    if (every != null && every > 0) p = p.copy(expiresIn = (every + 10) * 60L)
+                }
                 notifier.show(p)
                 // Keep the cached board and unread badge in step with what the server just told us.
                 sync.syncNow()

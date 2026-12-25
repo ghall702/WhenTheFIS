@@ -273,7 +273,7 @@ fun TaskEditorScreen(onDone: () -> Unit, vm: TaskEditorViewModel = hiltViewModel
                         }
                     }
                     d.reminderRepeatMinutes?.takeIf { vm.repeatSupported }?.let { rep -> Text(
-                        "After the first reminder it nudges again every ${if (rep == 60) "hour" else "${rep / 60} hours"} until it's ticked, skipping your quiet hours. Each nudge clears itself after an hour.",
+                        "After the first reminder it nudges again every ${if (rep == 60) "hour" else "${rep / 60} hours"} until it's ticked, skipping your quiet hours. Each nudge stays until the next one.",
                         style = MaterialTheme.typography.bodySmall, color = Aurora.Muted, modifier = Modifier.padding(top = 6.dp, start = 4.dp),
                     ) }
                 }
