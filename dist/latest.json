@@ -1,10 +1,10 @@
 {
-  "version_code": 15,
-  "version_name": "1.6.4",
-  "apk_url": "https://raw.githubusercontent.com/ghall702/WhenTheFIS/claude/admiring-cerf-fzght3/dist/WhenTheFIs.apk?v=15",
-  "sha256": "21dac62d84d78d0d9c96a0d6d06494567cbeae81ce1435b03cb502c36ae0e1ed",
-  "size_bytes": 6211106,
+  "version_code": 16,
+  "version_name": "1.6.5",
+  "apk_url": "https://raw.githubusercontent.com/ghall702/WhenTheFIS/claude/admiring-cerf-fzght3/dist/WhenTheFIs.apk?v=16",
+  "sha256": "242e1b3b19b9551350a94059df80ca7cdebcb2e75992025e417bcd2c829f7d85",
+  "size_bytes": 6211154,
   "min_version_code": 0,
-  "notes": "Now Bar: the pinned 'What's next' card and quiet re-posted reminders are no longer filed into a hidden silent group, so Samsung should promote them as reliably as normal reminders. They still make no sound.",
-  "released_at": "2026-12-25T22:34:17Z"
+  "notes": "'What's next' in the Now Bar looks after itself now. It comes back after a restart, an app update or a swipe-away, and when the app opens. It's rechecked on every sync (every minute while the app is open, every 15 minutes otherwise), and an alarm moves it on at the due time. No more toggling it off and on.",
+  "released_at": "2026-12-25T22:39:32Z"
 }

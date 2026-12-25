@@ -22,6 +22,7 @@ import uk.georgehall.whenthefis.ui.theme.AuroraTheme
 class MainActivity : ComponentActivity() {
     private val vm: AppViewModel by viewModels()
     @javax.inject.Inject lateinit var live: uk.georgehall.whenthefis.sync.LiveSync
+    @javax.inject.Inject lateinit var nowBar: uk.georgehall.whenthefis.push.NowBar
 
     override fun onCreate(savedInstanceState: Bundle?) {
         val splash = installSplashScreen()
@@ -56,6 +57,7 @@ class MainActivity : ComponentActivity() {
         super.onResume()
         vm.onForeground()
         live.poke()
+        lifecycleScope.launch { runCatching { nowBar.refresh(force = true) } }
     }
 
     private fun handle(intent: Intent?) {

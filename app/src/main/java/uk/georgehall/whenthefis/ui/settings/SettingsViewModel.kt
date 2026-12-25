@@ -144,7 +144,7 @@ class SettingsViewModel @Inject constructor(
         viewModelScope.launch { widgets.updateAll() }
     }
     fun setChime(v: Boolean) { store.chimeEnabled = v; _ui.update { it.copy(chime = v) } }
-    fun setLiveUpdates(v: Boolean) { store.liveUpdates = v; _ui.update { it.copy(liveUpdates = v) } }
+    fun setLiveUpdates(v: Boolean) { store.liveUpdates = v; _ui.update { it.copy(liveUpdates = v) }; viewModelScope.launch { widgets.updateAll() } }
 
     fun setNowBarPinned(v: Boolean) {
         store.nowBarPinned = v

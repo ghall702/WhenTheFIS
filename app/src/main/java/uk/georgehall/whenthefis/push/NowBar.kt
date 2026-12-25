@@ -11,6 +11,8 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.launch
 import uk.georgehall.whenthefis.MainActivity
 import uk.georgehall.whenthefis.R
 import uk.georgehall.whenthefis.core.SessionStore
@@ -23,8 +25,13 @@ import javax.inject.Singleton
 /**
  * "What's next", pinned: one quiet ongoing notification that always shows the next thing to do (missed jobs
  * first, then today's by time). On Android 16 it's a Live Update, so Samsung's One UI 8 shows it in the Now Bar
- * on the lock screen, with a countdown to the due time and a Done button. Redrawn whenever the board changes
- * (every widget refresh), and gone when there's nothing left or it's switched off.
+ * on the lock screen, with a countdown to the due time and a Done button. Gone only when there's nothing left
+ * or it's switched off.
+ *
+ * Kept up without anyone having to open the app: redrawn when the board changes (every widget refresh), when the
+ * app opens or comes back, on every sync check (each minute on screen, every 15 minutes in the background), after
+ * a restart or an app update, straight after it's swiped away, and by an alarm at the next moment it should
+ * change (the due time, an hour after it, and at least every 30 minutes).
  */
 @Singleton
 class NowBar @Inject constructor(
@@ -55,7 +62,25 @@ class NowBar @Inject constructor(
         )
     }
 
-    suspend fun refresh() {
+    private val mutex = kotlinx.coroutines.sync.Mutex()
+    /** What's on screen now, so an unchanged card isn't re-posted (and doesn't flicker the Now Bar). */
+    @Volatile private var lastSignature: String? = null
+
+    suspend fun refresh(force: Boolean = false) = mutex.withLock {
+        if (force) lastSignature = null
+        refreshLocked()
+    }
+
+    private fun cancelAll(nm: NotificationManagerCompat) {
+        nm.cancel(NOW_ID); lastSignature = null
+        NowBarReceiver.cancelTick(ctx)
+    }
+
+    private fun isShowing(): Boolean = runCatching {
+        ctx.getSystemService(NotificationManager::class.java).activeNotifications.any { it.id == NOW_ID }
+    }.getOrDefault(false)
+
+    private suspend fun refreshLocked() {
         val me = store.current?.profileId
         val nm = NotificationManagerCompat.from(ctx)
         if (me != null) runCatching {
@@ -70,7 +95,7 @@ class NowBar @Inject constructor(
             // A reminder still showing for something now ticked (here, on another phone or the website) goes.
             done.forEach { notifier.cancelFor(it.taskId, it.dueDate, it.profileIdForApi) }
         }
-        if (!store.nowBarPinned || me == null || store.isKiosk || !nm.areNotificationsEnabled()) { nm.cancel(NOW_ID); return }
+        if (!store.nowBarPinned || me == null || store.isKiosk || !nm.areNotificationsEnabled()) { cancelAll(nm); return }
         val today = UkTime.todayIso()
         val board = hub.observeBoard(today).first()
         fun mineOnly(l: List<Slot>) = l.filter { !it.completed && !it.isGoodStuff && (it.ownerId == null || it.ownerId == me || it.column == "shared") }
@@ -84,7 +109,7 @@ class NowBar @Inject constructor(
         val next = missed.firstOrNull()
             ?: todays.firstOrNull { (mins(it) ?: Int.MAX_VALUE) >= nowMin - 60 }
             ?: todays.firstOrNull()
-        if (next == null) { nm.cancel(NOW_ID); return }
+        if (next == null) { cancelAll(nm); return }
         val left = (missed.size + todays.size - 1).coerceAtLeast(0)
         post(next, isMissed = next in missed, left = left)
     }
@@ -132,6 +157,51 @@ class NowBar @Inject constructor(
         }
         if (store.liveUpdates) b.setRequestPromotedOngoing(true) // Live Update → Now Bar
         b.setShortCriticalText(chip)
-        runCatching { NotificationManagerCompat.from(ctx).notify(NOW_ID, b.build()) }
+        // Swiped away (Android 14+ allows that even for pinned cards): put it straight back. Settings turns it off.
+        b.setDeleteIntent(NowBarReceiver.pending(ctx, NowBarReceiver.ACTION_DISMISSED))
+        // Next moment the card should change by itself: due time ("Now"), an hour later (it moves on), or 30 min.
+        val ticks = listOfNotNull(due?.takeIf { it > now }, due?.plus(61 * 60_000L)?.takeIf { it > now }, now + 30 * 60_000L)
+        NowBarReceiver.scheduleTick(ctx, ticks.min())
+        val sig = listOf(s.key, s.title, text, chip, due, store.liveUpdates, left).joinToString("|")
+        if (sig == lastSignature && isShowing()) return
+        runCatching { NotificationManagerCompat.from(ctx).notify(NOW_ID, b.build()) }.onSuccess { lastSignature = sig }
+    }
+}
+
+
+/**
+ * Brings "What's next" back by itself: after a restart or an app update, straight after it's swiped away, and at
+ * the alarm set for the next moment it should change. No exact-alarm permission needed (inexact, allowed in Doze).
+ */
+@dagger.hilt.android.AndroidEntryPoint
+class NowBarReceiver : android.content.BroadcastReceiver() {
+    @Inject lateinit var nowBar: NowBar
+
+    companion object {
+        const val ACTION_DISMISSED = "uk.georgehall.whenthefis.NOWBAR_DISMISSED"
+        const val ACTION_TICK = "uk.georgehall.whenthefis.NOWBAR_TICK"
+
+        fun pending(ctx: Context, action: String): PendingIntent =
+            PendingIntent.getBroadcast(ctx, action.hashCode(), Intent(ctx, NowBarReceiver::class.java).setAction(action),
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+
+        fun scheduleTick(ctx: Context, at: Long) {
+            val am = ctx.getSystemService(android.app.AlarmManager::class.java) ?: return
+            runCatching { am.setAndAllowWhileIdle(android.app.AlarmManager.RTC_WAKEUP, at, pending(ctx, ACTION_TICK)) }
+        }
+
+        fun cancelTick(ctx: Context) {
+            runCatching { ctx.getSystemService(android.app.AlarmManager::class.java)?.cancel(pending(ctx, ACTION_TICK)) }
+        }
+    }
+
+    override fun onReceive(context: Context, intent: Intent) {
+        val pending = goAsync()
+        kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
+            try {
+                // A swipe-away needs a fresh post even though nothing changed.
+                runCatching { nowBar.refresh(force = true) }
+            } finally { pending.finish() }
+        }
     }
 }

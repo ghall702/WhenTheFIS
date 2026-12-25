@@ -53,6 +53,7 @@ class LiveSync @Inject constructor(
     private val hub: HubRepository,
     private val store: SessionStore,
     private val widgets: WidgetUpdater,
+    private val nowBar: uk.georgehall.whenthefis.push.NowBar,
 ) {
     private val _health = MutableStateFlow(SyncHealth())
     val health: StateFlow<SyncHealth> = _health.asStateFlow()
@@ -97,6 +98,9 @@ class LiveSync @Inject constructor(
             store.syncStamp = s.stamp
             widgets.updateAll()
             _changed.tryEmit(Unit)
+        } else {
+            // Nothing new, but make sure "What's next" is still there (and moved on if time has passed).
+            runCatching { nowBar.refresh() }
         }
         noteSuccess()
         true
