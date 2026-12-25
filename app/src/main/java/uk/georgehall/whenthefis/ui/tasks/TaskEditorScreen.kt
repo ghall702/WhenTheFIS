@@ -98,6 +98,8 @@ class TaskEditorViewModel @Inject constructor(
             // The kitchen account isn't a person: its new jobs start on the Household list.
             assigneeType = if (store.isKiosk) "either" else "person",
             assigneeId = if (store.isKiosk) null else store.current?.profileId,
+            // New jobs keep nudging hourly until ticked, unless you pick Off.
+            reminderRepeatMinutes = if (store.serverRepeatReminders) 60 else null,
         ).let {
             // Started from The Good Stuff: an appointment for the household, already featured.
             if (saved.get<String>("good") == "1") it.copy(kind = "appointment", isGoodStuff = true, assigneeType = "either") else it

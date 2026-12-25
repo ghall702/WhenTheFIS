@@ -71,7 +71,8 @@ data class TaskDraft(
         put("due_time", dueTime)
         put("end_date", nEndDate)
         put("reminder_offsets", offsetsJson())
-        reminderRepeatMinutes?.let { put("reminder_repeat_minutes", it) }
+        // Only meaningful with a due time (that's when the first reminder fires).
+        reminderRepeatMinutes?.takeIf { dueTime != null }?.let { put("reminder_repeat_minutes", it) }
         put("kind", kind)
         put("steps", JsonArray(nSteps.map { JsonPrimitive(it) }))
         if (pauseFrom != null) put("pause_from", pauseFrom)

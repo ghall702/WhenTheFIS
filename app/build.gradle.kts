@@ -13,14 +13,14 @@ if (hasFirebaseConfig) apply(plugin = libs.plugins.google.services.get().pluginI
 
 android {
     namespace = "uk.georgehall.whenthefis"
-    compileSdk = 35
+    compileSdk = 36
 
     defaultConfig {
         applicationId = "uk.georgehall.whenthefis"
         minSdk = 26
-        targetSdk = 35
-        versionCode = 11
-        versionName = "1.6.0"
+        targetSdk = 36
+        versionCode = 12
+        versionName = "1.6.1"
         buildConfigField("String", "DEFAULT_BASE_URL", "\"https://whenthefis.george-hall.uk/api/public/v1/\"")
         // Where the app looks for new versions (written by scripts/release.sh). Override with -PupdateManifestUrl=...
         buildConfigField(

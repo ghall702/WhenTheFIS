@@ -172,15 +172,7 @@ fun SettingsScreen(onLogout: () -> Unit, onKitchen: () -> Unit = {}, onSlideshow
                 ui.nowBarPinned, vm::setNowBarPinned,
             )
         }
-        if (Build.VERSION.SDK_INT >= 36) {
-            AuroraCard(Modifier.fillMaxWidth().padding(top = 10.dp)) {
-                Toggle(
-                    "Reminders in the Now Bar",
-                    "A reminder that's due soon stays on the lock screen with a countdown and a Done button until it's ticked.",
-                    ui.liveUpdates, vm::setLiveUpdates,
-                )
-            }
-        }
+        NowBarCard(ui.liveUpdates, vm::setLiveUpdates)
         ReliableReminders()
 
         SectionHeader("Kitchen display")
@@ -379,4 +371,55 @@ private fun openInCustomTab(ctx: android.content.Context, url: String) {
     }.onFailure {
         runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, uri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
     }
+}
+
+
+/**
+ * Now Bar (Android 16 Live Updates): our own switch, plus whether Android currently allows this app, with a
+ * button straight to the system page where it's turned on. Re-checked whenever you come back to the screen.
+ */
+@Composable
+private fun NowBarCard(on: Boolean, onChange: (Boolean) -> Unit) {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    var allowed by remember { mutableStateOf(nowBarAllowed(ctx)) }
+    val owner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    androidx.compose.runtime.DisposableEffect(owner) {
+        val obs = androidx.lifecycle.LifecycleEventObserver { _, e -> if (e == androidx.lifecycle.Lifecycle.Event.ON_RESUME) allowed = nowBarAllowed(ctx) }
+        owner.lifecycle.addObserver(obs); onDispose { owner.lifecycle.removeObserver(obs) }
+    }
+    AuroraCard(Modifier.fillMaxWidth().padding(top = 10.dp)) {
+        Column {
+            if (Build.VERSION.SDK_INT < 36) {
+                Column(Modifier.padding(16.dp)) {
+                    Text("Now Bar", style = MaterialTheme.typography.titleSmall)
+                    Text("Needs Android 16 (One UI 8 on Samsung). This phone gets the pinned lock-screen card instead.", style = MaterialTheme.typography.bodySmall, color = Aurora.Muted)
+                }
+                return@Column
+            }
+            Toggle("Show in the Now Bar", "What's next, and reminders due soon, as a Live Update with a countdown and a Done button.", on, onChange)
+            Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 14.dp)) {
+                Text(
+                    when (allowed) { true -> "✓ Android allows Live Updates from this app."; false -> "Live Updates are switched off for this app in Android settings."; null -> "" },
+                    style = MaterialTheme.typography.bodySmall, color = if (allowed == false) Color(0xFFC2410C) else Aurora.Muted,
+                )
+                Text("On Samsung, also check Settings › Lock screen and AOD › Now Bar, and turn on When The F Is there if it's listed.", style = MaterialTheme.typography.bodySmall, color = Aurora.Muted, modifier = Modifier.padding(top = 4.dp))
+                Spacer(Modifier.height(8.dp))
+                GhostPillButton("Open Now Bar settings", { openNowBarSettings(ctx) }, Modifier.fillMaxWidth())
+            }
+        }
+    }
+}
+
+private fun nowBarAllowed(ctx: android.content.Context): Boolean? =
+    if (Build.VERSION.SDK_INT < 36) null
+    else runCatching { ctx.getSystemService(android.app.NotificationManager::class.java).canPostPromotedNotifications() }.getOrNull()
+
+/** Android 16's per-app Live Updates page; falls back to the app's notification settings. */
+private fun openNowBarSettings(ctx: android.content.Context) {
+    val pkg = ctx.packageName
+    val tries = buildList {
+        if (Build.VERSION.SDK_INT >= 36) add(Intent(Settings.ACTION_APP_NOTIFICATION_PROMOTION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, pkg))
+        add(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, pkg))
+    }
+    for (i in tries) if (runCatching { ctx.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.isSuccess) return
 }

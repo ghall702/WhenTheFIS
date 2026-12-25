@@ -34,16 +34,22 @@ class NowBar @Inject constructor(
     private val notifier: Notifier,
 ) {
     companion object {
-        const val CH_NOW = "now"
+        /** Default importance (silenced) rather than low: Android only promotes Live Updates from visible channels. */
+        const val CH_NOW = "now_live"
+        private const val CH_NOW_OLD = "now"
         const val NOW_ID = 7_340_001
     }
 
     private fun channel() {
         if (Build.VERSION.SDK_INT < 26) return
-        ctx.getSystemService(NotificationManager::class.java).createNotificationChannel(
-            NotificationChannel(CH_NOW, "What's next (pinned)", NotificationManager.IMPORTANCE_LOW).apply {
+        val nm = ctx.getSystemService(NotificationManager::class.java)
+        runCatching { nm.deleteNotificationChannel(CH_NOW_OLD) }
+        nm.createNotificationChannel(
+            NotificationChannel(CH_NOW, "What's next (Now Bar)", NotificationManager.IMPORTANCE_DEFAULT).apply {
                 description = "Always shows the next thing to do, in the Now Bar and on the lock screen. Silent."
                 setShowBadge(false)
+                setSound(null, null)
+                enableVibration(false)
                 lockscreenVisibility = android.app.Notification.VISIBILITY_PUBLIC
             },
         )
@@ -125,10 +131,8 @@ class NowBar @Inject constructor(
             due - now < 3_600_000 -> "${(due - now) / 60_000}m"
             else -> s.dueTime!!.take(5)
         }
-        b.addExtras(android.os.Bundle().apply {
-            if (store.liveUpdates) putBoolean("android.requestPromotedOngoing", true) // Live Update → Now Bar
-            putString("android.shortCriticalText", chip)
-        })
+        if (store.liveUpdates) b.setRequestPromotedOngoing(true) // Live Update → Now Bar
+        b.setShortCriticalText(chip)
         runCatching { NotificationManagerCompat.from(ctx).notify(NOW_ID, b.build()) }
     }
 }

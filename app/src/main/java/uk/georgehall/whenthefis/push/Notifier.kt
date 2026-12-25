@@ -328,17 +328,14 @@ class Notifier @Inject constructor(
             mins < 60 -> "${mins}m"
             else -> "%d:%02d".format(time.hour, time.minute)
         }
-        b.addExtras(android.os.Bundle().apply {
-            putBoolean("android.requestPromotedOngoing", true) // Notification.EXTRA_REQUEST_PROMOTED_ONGOING
-            putString("android.shortCriticalText", chip) // Notification.EXTRA_SHORT_CRITICAL_TEXT
-        })
+        b.setRequestPromotedOngoing(true).setShortCriticalText(chip)
     }
 
     /** Whether Android lets this app post Live Updates (Android 16+); null on older phones where it doesn't apply. */
     fun canPostLiveUpdates(): Boolean? {
         if (Build.VERSION.SDK_INT < 36) return null
         val nm = ctx.getSystemService(android.app.NotificationManager::class.java) ?: return null
-        return runCatching { nm.javaClass.getMethod("canPostPromotedNotifications").invoke(nm) as Boolean }.getOrNull()
+        return runCatching { nm.canPostPromotedNotifications() }.getOrNull()
     }
 
     /** "Update available" — tapping opens the app's update prompt. */
