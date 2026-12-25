@@ -88,6 +88,8 @@ class TaskEditorViewModel @Inject constructor(
 ) : ViewModel() {
     private val id: String? = saved["id"]
     val isNew = id == null
+    /** Only offered once the server says it can send repeat reminders. */
+    val repeatSupported = store.serverRepeatReminders
     private val _draft = MutableStateFlow(
         TaskDraft(startDate = saved.get<String>("date") ?: UkTime.todayIso(), assigneeId = store.current?.profileId).let {
             // Started from The Good Stuff: an appointment for the household, already featured.
@@ -115,7 +117,7 @@ class TaskEditorViewModel @Inject constructor(
                     assigneeId = t.assigneeId, waitingOnId = t.waitingOnId, recurrence = t.recurrence(), startDate = t.startDate,
                     dueTime = t.dueTime?.take(5), endDate = t.endDate, reminderOffsets = t.offsets(), kind = t.kind, steps = t.steps,
                     pauseFrom = t.pauseFrom, pauseUntil = t.pauseUntil,
-                    isGoodStuff = t.isGoodStuff, displayOnIdle = t.displayOnIdle,
+                    isGoodStuff = t.isGoodStuff, displayOnIdle = t.displayOnIdle, reminderRepeatMinutes = t.reminderRepeatMinutes,
                 )
                 original = d
                 _draft.value = d
@@ -264,6 +266,16 @@ fun TaskEditorScreen(onDone: () -> Unit, vm: TaskEditorViewModel = hiltViewModel
                 Column {
                     SectionHeader("Reminders")
                     ReminderEditor(d.reminderOffsets, onChange = { v -> vm.edit { it.copy(reminderOffsets = v) } })
+                    if (vm.repeatSupported) Text("Keep reminding until it's done", style = MaterialTheme.typography.titleSmall, color = Aurora.Ink, modifier = Modifier.padding(top = 14.dp, bottom = 6.dp))
+                    if (vm.repeatSupported) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf(null to "Off", 60 to "Every hour", 120 to "Every 2 hours", 180 to "Every 3 hours").forEach { (m, label) ->
+                            SelectPill(label, d.reminderRepeatMinutes == m, { vm.edit { it.copy(reminderRepeatMinutes = m) } })
+                        }
+                    }
+                    d.reminderRepeatMinutes?.takeIf { vm.repeatSupported }?.let { rep -> Text(
+                        "After the first reminder it nudges again every ${if (rep == 60) "hour" else "${rep / 60} hours"} until it's ticked, skipping your quiet hours. Each nudge clears itself after an hour.",
+                        style = MaterialTheme.typography.bodySmall, color = Aurora.Muted, modifier = Modifier.padding(top = 6.dp, start = 4.dp),
+                    ) }
                 }
             }
 

@@ -48,6 +48,8 @@ data class ConfigDto(
     val today: String = "",
     @SerialName("now_minutes") val nowMinutes: Int = 0,
     @SerialName("server_time") val serverTime: String? = null,
+    /** Optional server features, e.g. { "reminder_repeat": true }. Missing means off. */
+    val features: kotlinx.serialization.json.JsonObject? = null,
 )
 
 @Serializable
@@ -131,6 +133,8 @@ data class TaskDto(
     @SerialName("reminder_minutes") val reminderMinutes: Int? = null,
     /** Minutes relative to due_time; null = the person's defaults, [] = none. Preferred over reminder_minutes. */
     @SerialName("reminder_offsets") val reminderOffsets: List<Int>? = null,
+    /** Repeat reminders until done, every 60 / 120 / 180 minutes; null = off. */
+    @SerialName("reminder_repeat_minutes") val reminderRepeatMinutes: Int? = null,
     @SerialName("pause_from") val pauseFrom: String? = null,
     @SerialName("pause_until") val pauseUntil: String? = null,
     val kind: String = "task",

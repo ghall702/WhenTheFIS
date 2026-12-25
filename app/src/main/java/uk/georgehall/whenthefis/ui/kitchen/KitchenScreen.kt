@@ -486,6 +486,14 @@ private fun DisplayPrefs(p: KitchenPrefs, columnHeightDp: Float, vm: KitchenView
         PrefSwitch("Show done jobs", "Ticked jobs stay at the bottom of each column", p.showDone, vm::setShowDone)
         PrefSwitch("Show missed jobs", "Overdue jobs from earlier days go at the top", p.showOverdue, vm::setShowOverdue)
         PrefSwitch("Keep screen awake", "The screen won't sleep while the kitchen display is open", p.keepAwake, vm::setKeepAwake)
+        Spacer(Modifier.height(12.dp))
+        val refreshingPhotos by vm.refreshingPhotos.collectAsStateWithLifecycle()
+        val photosMessage by vm.photosMessage.collectAsStateWithLifecycle()
+        uk.georgehall.whenthefis.ui.components.GhostPillButton(
+            if (refreshingPhotos) "Refreshing photos…" else "Refresh screensaver photos", { vm.refreshPhotos() },
+            Modifier.fillMaxWidth(), icon = Icons.Rounded.Refresh,
+        )
+        photosMessage?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = Aurora.Violet, modifier = Modifier.padding(top = 6.dp, start = 4.dp)) }
         Spacer(Modifier.height(16.dp))
         Text("Screensaver", style = MaterialTheme.typography.titleSmall, color = Aurora.Ink)
         Text("Shows your slideshow photos, the time and what's next after a while without a touch. Tap to wake it.", style = MaterialTheme.typography.bodySmall, color = Aurora.Muted)

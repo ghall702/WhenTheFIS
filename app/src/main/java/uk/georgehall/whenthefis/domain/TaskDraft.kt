@@ -28,6 +28,8 @@ data class TaskDraft(
     val dueTime: String? = null,
     val endDate: String? = null,
     val reminderOffsets: List<Int>? = null,
+    /** Keep reminding until it's done: 60, 120 or 180 minutes between nudges; null = off. */
+    val reminderRepeatMinutes: Int? = null,
     val kind: String = "task",
     val steps: List<String> = emptyList(),
     val pauseFrom: String? = null,
@@ -68,6 +70,7 @@ data class TaskDraft(
         put("due_time", dueTime)
         put("end_date", nEndDate)
         put("reminder_offsets", offsetsJson())
+        reminderRepeatMinutes?.let { put("reminder_repeat_minutes", it) }
         put("kind", kind)
         put("steps", JsonArray(nSteps.map { JsonPrimitive(it) }))
         if (pauseFrom != null) put("pause_from", pauseFrom)
@@ -100,6 +103,7 @@ data class TaskDraft(
         if (dueTime != original.dueTime) put("due_time", dueTime)
         if (nEndDate != original.nEndDate) put("end_date", nEndDate)
         if (nOffsets != original.nOffsets) put("reminder_offsets", offsetsJson())
+        if (reminderRepeatMinutes != original.reminderRepeatMinutes) put("reminder_repeat_minutes", reminderRepeatMinutes?.let { JsonPrimitive(it) } ?: JsonNull)
         if (kind != original.kind) put("kind", kind)
         if (nSteps != original.nSteps) put("steps", JsonArray(nSteps.map { JsonPrimitive(it) }))
         if (pauseFrom != original.pauseFrom) put("pause_from", pauseFrom)

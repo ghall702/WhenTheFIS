@@ -152,6 +152,18 @@ class KitchenViewModel @Inject constructor(
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), KitchenUi(prefs = prefs.value))
 
     /** Fresh slideshow links and countdowns, fetched only when the screensaver needs them and they're due. */
+    val refreshingPhotos = MutableStateFlow(false)
+    val photosMessage = MutableStateFlow<String?>(null)
+
+    /** Fetches the slideshow again straight away: new photos, fresh links, and the latest countdowns. */
+    fun refreshPhotos() = viewModelScope.launch {
+        refreshingPhotos.value = true
+        slidesExpire = 0L; countdownsAt = 0L
+        loadSaver().join()
+        photosMessage.value = when (val n = slides.value.size) { 0 -> "No slideshow photos yet"; 1 -> "1 photo ready"; else -> "$n photos ready" }
+        refreshingPhotos.value = false
+    }
+
     fun loadSaver() = viewModelScope.launch {
         val now = System.currentTimeMillis()
         if (now > slidesExpire) goodStuff.slideshow().onSuccess { l ->

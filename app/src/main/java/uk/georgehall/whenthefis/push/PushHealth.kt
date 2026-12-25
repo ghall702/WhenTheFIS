@@ -98,7 +98,13 @@ class PushHealth @Inject constructor(@ApplicationContext private val ctx: Contex
                 "samsung", "Samsung: Never sleeping apps",
                 "Samsung puts apps it thinks are idle to sleep, and then their messages wait. Add When The F Is to Never sleeping apps (Battery → Background usage limits).",
                 null, "Open",
-            )
+            ).also {
+                list += HealthCheck(
+                    "brief", "Samsung: Brief pop-ups",
+                    "For the small pill-shaped pop-up at the top of the screen: open Reminders, set Alert, then under Pop-up style choose Brief. Do the same for Household activity if you like. (Settings → Notifications → Notification pop-up style lists the apps set to Brief.)",
+                    null, "Open",
+                )
+            }
             Brand.Honor -> list += HealthCheck(
                 "honor", "Honor: App launch, managed by you",
                 "Honor stops apps from running in the background unless you say otherwise. In App launch, turn off Manage automatically for When The F Is, then turn on Auto-launch, Secondary launch and Run in background. Also keep Power saving mode off.",
@@ -120,7 +126,7 @@ class PushHealth @Inject constructor(@ApplicationContext private val ctx: Contex
         val appDetails = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$pkg"))
         val tries: List<Intent> = when (id) {
             "permission" -> listOf(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, pkg), appDetails)
-            "channel" -> listOf(
+            "channel", "brief" -> listOf(
                 Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, pkg).putExtra(Settings.EXTRA_CHANNEL_ID, Notifier.CH_REMINDERS),
                 Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, pkg),
             )

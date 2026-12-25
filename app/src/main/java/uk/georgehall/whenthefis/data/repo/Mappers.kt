@@ -41,6 +41,7 @@ fun TaskDto.toEntity() = TaskEntity(
     reminderOffsets = encodeOffsets(reminderOffsets ?: reminderMinutes?.let { listOf(-it) }),
     pauseFrom = pauseFrom, pauseUntil = pauseUntil,
     isGoodStuff = isGoodStuff && kind == "appointment", displayOnIdle = displayOnIdle && isGoodStuff,
+    reminderRepeatMinutes = reminderRepeatMinutes?.takeIf { it > 0 },
 )
 
 fun RecurrenceDto.toDomain() = Recurrence(type, days.orEmpty(), interval ?: 1, unit ?: "week")

@@ -47,8 +47,12 @@ data class PushPayload(
     val settingsUrl: String? = null,
     /** HH:MM, from the push if the server sends it, otherwise looked up in the cache. */
     val dueTime: String? = null,
+    /** Seconds until the notification removes itself (repeat nudges send 3600). */
+    val expiresIn: Long? = null,
+    /** True for a "keep reminding" nudge after the first reminder. */
+    val repeat: Boolean = false,
 ) {
-    val isTaskReminder: Boolean get() = category == "task_reminder" || type == "reminder" || type == "snooze"
+    val isTaskReminder: Boolean get() = category == "task_reminder" || type == "reminder" || type == "snooze" || type == "reminder_repeat"
 
     companion object {
         fun from(d: Map<String, String>) = PushPayload(
@@ -67,6 +71,9 @@ data class PushPayload(
             webUrl = d["web_url"]?.ifBlank { null },
             settingsUrl = d["settings_url"]?.ifBlank { null },
             dueTime = d["due_time"]?.ifBlank { null }?.take(5),
+            expiresIn = d["expires_in"]?.toLongOrNull()
+                ?: d["expires_at"]?.let { runCatching { (java.time.Instant.parse(it).toEpochMilli() - System.currentTimeMillis()) / 1000 }.getOrNull() },
+            repeat = d["repeat"] == "true" || d["type"] == "reminder_repeat",
         )
     }
 }
@@ -154,6 +161,10 @@ class Notifier @Inject constructor(
             .setCategory(if (channel == CH_REMINDERS) NotificationCompat.CATEGORY_REMINDER else NotificationCompat.CATEGORY_MESSAGE)
 
         liveUpdate(b, p)
+        // Repeat nudges (and anything the server gives an expiry) remove themselves, an hour by default for nudges.
+        val expiresMs = p.expiresIn?.times(1000) ?: if (p.repeat) 60 * 60_000L else null
+        if (expiresMs != null && expiresMs > 0) b.setTimeoutAfter(expiresMs)
+        if (p.repeat) b.setOnlyAlertOnce(false).setSubText("Still to do")
 
         if (p.isTaskReminder && p.taskId != null && p.dueDate != null) {
             // On the shared kitchen account a one-tap Done can't say who did it, so only per-person ("both")

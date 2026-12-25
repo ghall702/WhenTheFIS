@@ -31,6 +31,7 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.AddPhotoAlternate
 import androidx.compose.material.icons.rounded.Crop
 import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -156,7 +157,10 @@ fun SlideshowScreen(onBack: () -> Unit, vm: SlideshowViewModel = hiltViewModel()
             TopAppBar(
                 title = { Text("Slideshow photos", style = MaterialTheme.typography.titleLarge) },
                 navigationIcon = { IconButton(onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back") } },
-                actions = { IconButton(pick, enabled = !busy) { Icon(Icons.Rounded.AddPhotoAlternate, "Add a photo", tint = Aurora.Violet) } },
+                actions = {
+                    IconButton({ vm.load() }, enabled = !busy) { Icon(androidx.compose.material.icons.Icons.Rounded.Refresh, "Refresh photos", tint = Aurora.Violet) }
+                    IconButton(pick, enabled = !busy) { Icon(Icons.Rounded.AddPhotoAlternate, "Add a photo", tint = Aurora.Violet) }
+                },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = Aurora.Canvas),
             )
         },

@@ -68,6 +68,7 @@ class AppViewModel @Inject constructor(
             // Show cached data straight away; never block the splash on the network.
             _ready.value = true
             auth.config().onSuccess { c ->
+                store.serverRepeatReminders = (c.features?.get("reminder_repeat") as? kotlinx.serialization.json.JsonPrimitive)?.content == "true"
                 _updateRequired.value = c.minAndroidVersion > BuildConfig.VERSION_CODE
                 // The server says this version is too old: look for the new APK straight away.
                 if (_updateRequired.value) { updater.undismiss(); updater.check() }

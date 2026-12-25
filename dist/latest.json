@@ -1,10 +1,10 @@
 {
-  "version_code": 6,
-  "version_name": "1.3.2",
-  "apk_url": "https://raw.githubusercontent.com/ghall702/WhenTheFIS/claude/admiring-cerf-fzght3/dist/WhenTheFIs.apk?v=6",
-  "sha256": "8a7562c45d05ea53ac84fc9716f0027c7085eca6c62761f591f818c0f0ceb939",
+  "version_code": 7,
+  "version_name": "1.3.3",
+  "apk_url": "https://raw.githubusercontent.com/ghall702/WhenTheFIS/claude/admiring-cerf-fzght3/dist/WhenTheFIs.apk?v=7",
+  "sha256": "59fc9c34f528bce003a6a92557d50ae98c793831ff8ec9d2fd01a799b39ad10d",
   "size_bytes": 6183443,
   "min_version_code": 0,
-  "notes": "Now Bar: on Android 16 phones (Samsung One UI 8), a reminder that's due soon shows in the Now Bar with a countdown and a Done button until it's ticked.",
-  "released_at": "2026-12-25T16:18:28Z"
+  "notes": "Keep reminding until it's done: hourly, 2-hourly or 3-hourly nudges that clear themselves after an hour (appears once the server supports it). A button to refresh the screensaver photos. Samsung: a checklist step for Brief pop-ups.",
+  "released_at": "2026-12-25T16:32:39Z"
 }
