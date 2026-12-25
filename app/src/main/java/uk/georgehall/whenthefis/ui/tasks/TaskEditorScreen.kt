@@ -22,6 +22,8 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.background
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -91,7 +93,12 @@ class TaskEditorViewModel @Inject constructor(
     /** Only offered once the server says it can send repeat reminders. */
     val repeatSupported = store.serverRepeatReminders
     private val _draft = MutableStateFlow(
-        TaskDraft(startDate = saved.get<String>("date") ?: UkTime.todayIso(), assigneeId = store.current?.profileId).let {
+        TaskDraft(
+            startDate = saved.get<String>("date") ?: UkTime.todayIso(),
+            // The kitchen account isn't a person: its new jobs start on the Household list.
+            assigneeType = if (store.isKiosk) "either" else "person",
+            assigneeId = if (store.isKiosk) null else store.current?.profileId,
+        ).let {
             // Started from The Good Stuff: an appointment for the household, already featured.
             if (saved.get<String>("good") == "1") it.copy(kind = "appointment", isGoodStuff = true, assigneeType = "either") else it
         },
@@ -104,6 +111,7 @@ class TaskEditorViewModel @Inject constructor(
 
     /** The task exactly as loaded: the PATCH sends only what differs from this. */
     private var original: TaskDraft? = null
+    val originalOffsets get() = original?.reminderOffsets
     val loading = MutableStateFlow(id != null)
 
     init {
@@ -119,6 +127,7 @@ class TaskEditorViewModel @Inject constructor(
                     pauseFrom = t.pauseFrom, pauseUntil = t.pauseUntil,
                     isGoodStuff = t.isGoodStuff, displayOnIdle = t.displayOnIdle, reminderRepeatMinutes = t.reminderRepeatMinutes,
                 )
+                serverWillRemind = t.willRemind
                 original = d
                 _draft.value = d
             }
@@ -128,16 +137,41 @@ class TaskEditorViewModel @Inject constructor(
 
     fun edit(f: (TaskDraft) -> TaskDraft) = _draft.update(f)
 
-    fun save(onDone: () -> Unit) {
+    private val idempotencyKey = java.util.UUID.randomUUID().toString()
+    /** What the server says reminders will do for this task as loaded (null = unknown, e.g. a new task). */
+    var serverWillRemind: Boolean? = null
+        private set
+    /** "You already have …" warning before a new task is saved. */
+    val duplicate = MutableStateFlow<String?>(null)
+    /** Set after a create whose response listed look-alikes: offer Undo (delete this id). */
+    val createdSimilar = MutableStateFlow<String?>(null)
+
+    fun save(onDone: () -> Unit, force: Boolean = false) {
         if (saving.value) return
         viewModelScope.launch {
             saving.value = true; error.value = null
-            hub.saveTask(_draft.value, original)
-                .onSuccess { hub.bootstrap(); onDone() }
+            val d = _draft.value
+            if (d.id == null && !force) {
+                val similar = hub.similarTasks(d)
+                if (similar.isNotEmpty()) {
+                    val who = if (d.assigneeType == "person") people.value.firstOrNull { it.id == d.assigneeId }?.name ?: "them" else "the Household"
+                    duplicate.value = "You already have ‘${similar.first().title.ifBlank { d.title }}’ for $who on ${UkTime.shortDate(UkTime.parse(d.startDate))}. Add another?"
+                    saving.value = false
+                    return@launch
+                }
+            }
+            hub.saveTask(d, original, idempotencyKey)
+                .onSuccess { t ->
+                    hub.bootstrap()
+                    // The screen closes after the "Similar task already exists" snackbar (with Undo).
+                    if (d.id == null && !force && t != null && !t.similarTasks.isNullOrEmpty()) createdSimilar.value = t.id else onDone()
+                }
                 .onFailure { error.value = it.userMessage }
             saving.value = false
         }
     }
+
+    fun undoCreate(id: String) = viewModelScope.launch { hub.deleteTask(id); hub.bootstrap() }
 }
 
 private val KINDS = listOf("task" to "Task", "appointment" to "Appointment", "deadline" to "Deadline")
@@ -157,6 +191,23 @@ fun TaskEditorScreen(onDone: () -> Unit, vm: TaskEditorViewModel = hiltViewModel
     var pickStart by remember { mutableStateOf(false) }
     var pickEnd by remember { mutableStateOf(false) }
     var pickTime by remember { mutableStateOf(false) }
+    val duplicate by vm.duplicate.collectAsStateWithLifecycle()
+    val createdSimilar by vm.createdSimilar.collectAsStateWithLifecycle()
+    androidx.compose.runtime.LaunchedEffect(createdSimilar) {
+        val id = createdSimilar ?: return@LaunchedEffect
+        val r = snackbar.showSnackbar("Similar task already exists", actionLabel = "Undo", duration = androidx.compose.material3.SnackbarDuration.Short)
+        if (r == androidx.compose.material3.SnackbarResult.ActionPerformed) vm.undoCreate(id).join()
+        onDone()
+    }
+    duplicate?.let { msg ->
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { vm.duplicate.value = null },
+            title = { Text("Already on the list") },
+            text = { Text(msg) },
+            confirmButton = { TextButton({ vm.duplicate.value = null; vm.save(onDone, force = true) }) { Text("Add anyway") } },
+            dismissButton = { TextButton({ vm.duplicate.value = null }) { Text("Cancel") } },
+        )
+    }
     LaunchedEffect(error) { error?.let { snackbar.showSnackbar(it) } }
 
     Scaffold(
@@ -200,18 +251,15 @@ fun TaskEditorScreen(onDone: () -> Unit, vm: TaskEditorViewModel = hiltViewModel
             }
 
             SectionHeader("Who")
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                SelectPill("One person", d.assigneeType == "person", { vm.edit { it.copy(assigneeType = "person") } })
-                SelectPill("Either", d.assigneeType == "either", { vm.edit { it.copy(assigneeType = "either") } })
-                SelectPill("Both", d.assigneeType == "both", { vm.edit { it.copy(assigneeType = "both") } })
-            }
-            AnimatedVisibility(d.assigneeType == "person") {
-                FlowRow(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    people.forEach { p -> SelectPill(p.name, d.assigneeId == p.id, { vm.edit { it.copy(assigneeId = p.id) } }, dot = p.colour) }
+            // Exactly: each person, then Household. (Old "Both" tasks keep working, but it's never offered.)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                uk.georgehall.whenthefis.domain.assigneeChoices(people, null, uk.georgehall.whenthefis.core.ServerFlags.both).forEach { c ->
+                    val on = d.assigneeType == c.assigneeType && (c.assigneeType != "person" || d.assigneeId == c.assigneeId)
+                    SelectPill(c.label, on, { vm.edit { it.copy(assigneeType = c.assigneeType, assigneeId = c.assigneeId) } }, dot = c.colour)
                 }
             }
             Text(
-                when (d.assigneeType) { "either" -> "Whoever gets to it first ticks it off."; "both" -> "Everyone gets their own tick box."; else -> "Shows on their checklist." },
+                when (d.assigneeType) { "either" -> "On the Household list: whoever does it ticks it off."; "both" -> "Everyone gets their own tick box (shown under Household)."; else -> "Shows on their checklist." },
                 style = MaterialTheme.typography.bodySmall, color = Aurora.Muted, modifier = Modifier.padding(top = 6.dp, start = 4.dp),
             )
 
@@ -266,6 +314,13 @@ fun TaskEditorScreen(onDone: () -> Unit, vm: TaskEditorViewModel = hiltViewModel
                 Column {
                     SectionHeader("Reminders")
                     ReminderEditor(d.reminderOffsets, onChange = { v -> vm.edit { it.copy(reminderOffsets = v) } })
+                    // A due time alone never sends a reminder: say so when nothing will.
+                    if (noReminderWillSend(d.reminderOffsets, vm.serverWillRemind, d.reminderOffsets == vm.originalOffsets)) {
+                        Column(Modifier.fillMaxWidth().padding(top = 10.dp).clip(RoundedCornerShape(14.dp)).background(Aurora.CanvasSoft).padding(12.dp)) {
+                            Text("No reminder will be sent for this. A due time on its own doesn't send one.", style = MaterialTheme.typography.bodySmall, color = Aurora.Ink)
+                            TextButton({ vm.edit { it.copy(reminderOffsets = listOf(-60)) } }) { Text("Add a reminder") }
+                        }
+                    }
                     if (vm.repeatSupported) Text("Keep reminding until it's done", style = MaterialTheme.typography.titleSmall, color = Aurora.Ink, modifier = Modifier.padding(top = 14.dp, bottom = 6.dp))
                     if (vm.repeatSupported) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         listOf(null to "Off", 60 to "Every hour", 120 to "Every 2 hours", 180 to "Every 3 hours").forEach { (m, label) ->
@@ -407,4 +462,15 @@ private fun GoodStuffSwitch(title: String, body: String, checked: Boolean, onCha
         Spacer(Modifier.width(12.dp))
         androidx.compose.material3.Switch(checked, onChange, colors = androidx.compose.material3.SwitchDefaults.colors(checkedTrackColor = Aurora.Violet, checkedThumbColor = Aurora.OnAccent))
     }
+}
+
+
+/**
+ * True when we know no reminder will fire: none chosen ([]), or the server said so for the task as saved
+ * and the offsets haven't been changed since. Unknown (a new task on "my defaults") shows nothing.
+ */
+fun noReminderWillSend(offsets: List<Int>?, serverWillRemind: Boolean?, unchanged: Boolean): Boolean = when {
+    offsets != null && offsets.isEmpty() -> true
+    offsets != null -> false
+    else -> unchanged && serverWillRemind == false
 }

@@ -50,7 +50,59 @@ data class ConfigDto(
     @SerialName("server_time") val serverTime: String? = null,
     /** Optional server features, e.g. { "reminder_repeat": true }. Missing means off. */
     val features: kotlinx.serialization.json.JsonObject? = null,
+    val assignees: AssigneesDto? = null,
 )
+
+@Serializable
+data class HouseholdAssigneeDto(
+    val label: String = "Household",
+    @SerialName("assignee_type") val assigneeType: String = "either",
+    @SerialName("assignee_id") val assigneeId: String? = null,
+    val column: String = "shared",
+)
+
+@Serializable
+data class AssigneesDto(val household: HouseholdAssigneeDto? = null, @SerialName("allow_both") val allowBoth: Boolean = true)
+
+/** GET /sync: a cheap "has anything changed?" check. */
+@Serializable
+data class SyncDto(
+    val stamp: String = "",
+    @SerialName("tasks_changed_at") val tasksChangedAt: String? = null,
+    @SerialName("completions_changed_at") val completionsChangedAt: String? = null,
+    val today: String? = null,
+    @SerialName("server_time") val serverTime: String? = null,
+    @SerialName("poll_seconds") val pollSeconds: Int = 60,
+)
+
+/** Server-computed counts on /today, after the person filter. */
+@Serializable
+data class CountsDto(val outstanding: Int = 0, val overdue: Int = 0, val done: Int = 0)
+
+@Serializable
+data class PersonCountsDto(val id: String, val name: String = "", val outstanding: Int = 0, val overdue: Int = 0, val done: Int = 0)
+
+@Serializable
+data class TodaySummaryDto(val all: CountsDto = CountsDto(), val shared: CountsDto = CountsDto(), val people: List<PersonCountsDto> = emptyList())
+
+@Serializable
+data class ArchiveItemDto(
+    val id: String,
+    @SerialName("task_id") val taskId: String,
+    val title: String = "",
+    @SerialName("due_date") val dueDate: String,
+    @SerialName("profile_id") val profileId: String? = null,
+    @SerialName("completed_by") val completedBy: String? = null,
+    @SerialName("completed_at") val completedAt: String? = null,
+    val kind: String = "task",
+    @SerialName("assignee_type") val assigneeType: String? = null,
+    val repeats: Boolean = false,
+    @SerialName("recurrence_text") val recurrenceText: String? = null,
+    @SerialName("task_archived") val taskArchived: Boolean = false,
+)
+
+@Serializable
+data class ArchivePage(val items: List<ArchiveItemDto> = emptyList(), val total: Int = 0, val limit: Int = 50, val offset: Int = 0)
 
 @Serializable
 data class ProfileDto(
@@ -148,6 +200,25 @@ data class TaskDto(
     @SerialName("is_good_stuff") val isGoodStuff: Boolean = false,
     @SerialName("display_on_idle") val displayOnIdle: Boolean = false,
     val revision: Int? = null,
+    /** A one-off that has been ticked. Repeating tasks are never complete. */
+    @SerialName("is_complete") val isComplete: Boolean = false,
+    @SerialName("effective_reminder_offsets") val effectiveReminderOffsets: List<Int>? = null,
+    @SerialName("will_remind") val willRemind: Boolean? = null,
+    /** Ready to show, e.g. "1 hour before" or "No reminder set: a due time alone does not send one". */
+    @SerialName("reminder_text") val reminderText: String? = null,
+    /** On POST /tasks: look-alike tasks that already existed. */
+    @SerialName("similar_tasks") val similarTasks: List<SimilarTaskDto>? = null,
+)
+
+/** A look-alike task from GET /tasks/similar or a create response. Lenient: only what the warning needs. */
+@Serializable
+data class SimilarTaskDto(
+    val id: String,
+    val title: String = "",
+    @SerialName("assignee_type") val assigneeType: String? = null,
+    @SerialName("assignee_id") val assigneeId: String? = null,
+    @SerialName("start_date") val startDate: String? = null,
+    @SerialName("next_due") val nextDue: String? = null,
 )
 
 /** One tick box on the checklist (a task occurrence, or one per person for "both" tasks). */
@@ -190,6 +261,7 @@ data class TodayDto(
     val today: List<SlotDto> = emptyList(),
     val overdue: List<SlotDto> = emptyList(),
     val upcoming: List<SlotDto> = emptyList(),
+    val summary: TodaySummaryDto? = null,
 )
 
 @Serializable

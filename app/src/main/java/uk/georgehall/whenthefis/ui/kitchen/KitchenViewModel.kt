@@ -111,7 +111,9 @@ class KitchenViewModel @Inject constructor(
     private val actions: SlotActions,
     private val store: SessionStore,
     private val goodStuff: uk.georgehall.whenthefis.data.repo.GoodStuffRepository,
+    private val live: uk.georgehall.whenthefis.sync.LiveSync,
 ) : ViewModel() {
+    fun setDisplayOpen(open: Boolean) { live.displayOpen = open; if (open) live.poke(force = true) }
     private val clock = MutableStateFlow(UkTime.now())
     private val prefs = MutableStateFlow(
         KitchenPrefs(
@@ -239,6 +241,8 @@ class KitchenViewModel @Inject constructor(
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), SaverData())
 
     init {
+        // Something changed on the server: refetch the later days and the screensaver calendar too.
+        viewModelScope.launch { live.changed.collect { refreshLater(); calendarAt = 0L } }
         // Spot jobs that become done (here, on a phone, or on the website) and give them their moment.
         viewModelScope.launch {
             combine(board, laterDays) { b, l -> (b.today + b.overdue + l.values.flatten()).filter { it.completed }.map { it.key }.toSet() }

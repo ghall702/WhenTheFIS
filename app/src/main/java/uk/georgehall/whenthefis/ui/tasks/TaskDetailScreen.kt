@@ -189,7 +189,7 @@ fun TaskDetailScreen(onBack: () -> Unit, onEdit: (String) -> Unit, vm: TaskDetai
             return@Scaffold
         }
         val cat = ui.categories.firstOrNull { it.id == t.categoryId }
-        val who = when (t.assigneeType) { "either" -> "Either of you"; "both" -> "Both of you"; else -> ui.people.firstOrNull { it.id == t.assigneeId }?.name ?: "Unassigned" }
+        val who = when (t.assigneeType) { "either" -> "Household"; "both" -> "Household (everyone ticks)"; else -> ui.people.firstOrNull { it.id == t.assigneeId }?.name ?: "Unassigned" }
         Column(Modifier.padding(pad).fillMaxSize().verticalScroll(rememberScrollState()).navigationBarsPadding().padding(horizontal = 16.dp, vertical = 8.dp)) {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 cat?.let { Chip(it.name, it.colour) }
@@ -204,6 +204,11 @@ fun TaskDetailScreen(onBack: () -> Unit, onEdit: (String) -> Unit, vm: TaskDetai
                 listOfNotNull(t.recurrenceText, t.dueTime?.let { "at ${it.take(5)}" }, who).joinToString(" · "),
                 style = MaterialTheme.typography.bodyLarge, color = Aurora.Muted,
             )
+
+            // What reminders will actually do, in the server's words.
+            t.reminderText?.takeIf { it.isNotBlank() }?.let {
+                Text("🔔 $it", style = MaterialTheme.typography.bodyMedium, color = if (t.willRemind == false) Aurora.Muted else Aurora.Violet, modifier = Modifier.padding(top = 6.dp))
+            }
 
             SectionHeader(UkTime.relative(UkTime.parse(ui.date)) + " · " + UkTime.shortDate(UkTime.parse(ui.date)))
             if (ui.slots.isEmpty()) {

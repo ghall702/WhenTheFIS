@@ -19,8 +19,8 @@ android {
         applicationId = "uk.georgehall.whenthefis"
         minSdk = 26
         targetSdk = 35
-        versionCode = 10
-        versionName = "1.5.0"
+        versionCode = 11
+        versionName = "1.6.0"
         buildConfigField("String", "DEFAULT_BASE_URL", "\"https://whenthefis.george-hall.uk/api/public/v1/\"")
         // Where the app looks for new versions (written by scripts/release.sh). Override with -PupdateManifestUrl=...
         buildConfigField(

@@ -29,11 +29,20 @@ interface HubApi {
 
     // ---- Board ----
     @GET("bootstrap") suspend fun bootstrap(@Query("date") date: String): Envelope<BootstrapDto>
-    @GET("today") suspend fun today(@Query("date") date: String, @Query("person") person: String? = null): Envelope<TodayDto>
+    @GET("today") suspend fun today(@Query("date") date: String, @Query("person") person: String? = null, @Query("kitchen") kitchen: Boolean? = null): Envelope<TodayDto>
+    @GET("sync") suspend fun sync(): Envelope<SyncDto>
     @GET("range") suspend fun range(@Query("from") from: String, @Query("to") to: String, @Query("person") person: String? = null): Envelope<List<RangeDayDto>>
 
     // ---- Tasks ----
-    @GET("tasks") suspend fun tasks(@Query("archived") archived: Boolean? = null): Envelope<List<TaskDto>>
+    @GET("tasks") suspend fun tasks(@Query("archived") archived: Boolean? = null, @Query("state") state: String? = null): Envelope<List<TaskDto>>
+    @GET("tasks/similar") suspend fun similarTasks(
+        @Query("title") title: String, @Query("assignee_type") assigneeType: String,
+        @Query("assignee_id") assigneeId: String?, @Query("start_date") startDate: String,
+    ): Envelope<List<SimilarTaskDto>>
+    @GET("archive") suspend fun archive(
+        @Query("q") q: String?, @Query("person") person: String?, @Query("from") from: String?, @Query("to") to: String?,
+        @Query("limit") limit: Int = 50, @Query("offset") offset: Int = 0,
+    ): Envelope<ArchivePage>
     @GET("tasks/{id}") suspend fun task(@Path("id") id: String): Envelope<TaskDto>
     @POST("tasks") suspend fun createTask(@Body body: JsonObject, @Header("Idempotency-Key") key: String): Envelope<TaskDto>
     @PATCH("tasks/{id}") suspend fun updateTask(@Path("id") id: String, @Body body: JsonObject): Envelope<TaskDto>

@@ -92,6 +92,7 @@ fun TodayScreen(
     var actionFor by remember { mutableStateOf<Slot?>(null) }
     var handOverFor by remember { mutableStateOf<Slot?>(null) }
     var pickDate by remember { mutableStateOf(false) }
+    var showDone by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
     val listState = rememberLazyListState()
     val fabExpanded by remember { derivedStateOf { listState.firstVisibleItemIndex == 0 } }
 
@@ -126,12 +127,17 @@ fun TodayScreen(
                 if (todo.isEmpty()) item(key = "empty") {
                     if (!ui.loadedOnce && ui.refreshing) Box(Modifier.fillMaxWidth().height(120.dp))
                     else if (ui.board.total == 0) EmptyState("🌤️", "Nothing due", if (isToday) "A clear day. Add something, or enjoy it." else "Nothing scheduled for ${UkTime.shortDate(ui.date)}.")
-                    else EmptyState("🎉", "All done!", "Every tick box ticked. Nice work.")
+                    else EmptyState("🎉", "All done for today.", "Every tick box ticked. Nice work.")
                 }
                 items(todo, key = { "t-" + it.key }) { s -> androidx.compose.foundation.layout.Box(motionItem()) { Card(s, tick, onOpenTask) { actionFor = it } } }
+                // Ticked items fold away under "Done today (n)" so what's left stays on top.
                 if (done.isNotEmpty()) {
-                    item(key = "h-done") { SectionHeader("Done", done.size, statusColours(SlotStatus.Done).fg, Modifier.padding(horizontal = 16.dp)) }
-                    items(done, key = { "d-" + it.key }) { s -> androidx.compose.foundation.layout.Box(motionItem()) { Card(s, tick, onOpenTask) { actionFor = it } } }
+                    item(key = "h-done") {
+                        Row(Modifier.fillMaxWidth().clickable { showDone = !showDone }, verticalAlignment = Alignment.CenterVertically) {
+                            SectionHeader((if (isToday) "Done today" else "Done") + " (${done.size})" + if (showDone) "  ▴" else "  ▾", null, statusColours(SlotStatus.Done).fg, Modifier.padding(horizontal = 16.dp))
+                        }
+                    }
+                    if (showDone) items(done, key = { "d-" + it.key }) { s -> androidx.compose.foundation.layout.Box(motionItem()) { Card(s, tick, onOpenTask) { actionFor = it } } }
                 }
                 val upcoming = ui.board.upcoming
                 if (isToday && upcoming.isNotEmpty()) {
@@ -178,6 +184,7 @@ private fun Header(ui: TodayUi, isToday: Boolean, onNotifications: () -> Unit, o
             Column(Modifier.weight(1f)) {
                 Text("${UkTime.greeting()}${ui.meName.takeIf { it.isNotBlank() }?.let { ", ${it.substringBefore(' ')}" } ?: ""}", style = MaterialTheme.typography.bodyMedium, color = Aurora.Muted)
                 Text("When The F Is", style = MaterialTheme.typography.headlineSmall)
+                uk.georgehall.whenthefis.ui.components.SyncStatusLine(MaterialTheme.typography.labelSmall, Aurora.Muted)
             }
             if (ui.pending > 0) Icon(Icons.Rounded.CloudOff, "${ui.pending} changes waiting to sync", tint = Aurora.Muted, modifier = Modifier.padding(end = 4.dp).size(20.dp))
             IconButton(onClick = onKitchen) { Icon(Icons.Rounded.Kitchen, "Kitchen display", tint = Aurora.Ink) }

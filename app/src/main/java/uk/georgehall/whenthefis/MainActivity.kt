@@ -10,6 +10,9 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import dagger.hilt.android.AndroidEntryPoint
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
+import kotlinx.coroutines.launch
 import uk.georgehall.whenthefis.push.Notifier
 import uk.georgehall.whenthefis.ui.AppRoot
 import uk.georgehall.whenthefis.ui.AppViewModel
@@ -18,6 +21,7 @@ import uk.georgehall.whenthefis.ui.theme.AuroraTheme
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
     private val vm: AppViewModel by viewModels()
+    @javax.inject.Inject lateinit var live: uk.georgehall.whenthefis.sync.LiveSync
 
     override fun onCreate(savedInstanceState: Bundle?) {
         val splash = installSplashScreen()
@@ -28,6 +32,10 @@ class MainActivity : ComponentActivity() {
             navigationBarStyle = SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT),
         )
         handle(intent)
+        // While any screen is visible: check GET /sync every minute (and on push, resume, network back).
+        lifecycleScope.launch {
+            repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.STARTED) { live.foregroundLoop() }
+        }
         setContent {
             // Light or dark system bar icons to match the chosen theme.
             val dark = uk.georgehall.whenthefis.ui.theme.Themes.current.dark
@@ -47,6 +55,7 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         vm.onForeground()
+        live.poke()
     }
 
     private fun handle(intent: Intent?) {

@@ -187,6 +187,33 @@ class SessionStore @Inject constructor(@ApplicationContext context: Context) {
 
     /** Timed reminders as Live Updates (Samsung Now Bar, status-bar chip) on Android 16+. */
     /** The server supports "keep reminding until done" (GET /config features.reminder_repeat). */
+    /** The server's feature flags from GET /config, as JSON. */
+    var featuresJson: String?
+        get() = prefs.getString("server_features", null)
+        set(v) = prefs.edit { putString("server_features", v) }
+
+    /** A server feature flag; [default] when the server didn't say (an older server). */
+    fun feature(name: String, default: Boolean): Boolean {
+        return featureFlag(featuresJson, name, default)
+    }
+
+    /** Categories on this server (1.10.0 switches them off). */
+    val categoriesOn: Boolean get() = feature("categories", true)
+    /** Whether "Both" may be offered (1.10.0: no). */
+    val bothOn: Boolean get() = feature("both_assignee", true) && prefs.getBoolean("allow_both", true)
+    var allowBoth: Boolean
+        get() = prefs.getBoolean("allow_both", true)
+        set(v) = prefs.edit { putBoolean("allow_both", v) }
+
+    var lastCheckDay: String?
+        get() = prefs.getString("last_check_day", null)
+        set(v) = prefs.edit { putString("last_check_day", v) }
+
+    /** Last GET /sync stamp; a different one means something changed. */
+    var syncStamp: String?
+        get() = prefs.getString("sync_stamp", null)
+        set(v) = prefs.edit { putString("sync_stamp", v) }
+
     var serverRepeatReminders: Boolean
         get() = prefs.getBoolean("server_repeat_reminders", false)
         set(v) = prefs.edit { putBoolean("server_repeat_reminders", v) }

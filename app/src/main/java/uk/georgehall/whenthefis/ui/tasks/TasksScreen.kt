@@ -1,5 +1,7 @@
 package uk.georgehall.whenthefis.ui.tasks
 
+import uk.georgehall.whenthefis.ui.components.SectionHeader
+
 import androidx.compose.foundation.layout.Arrangement
 import uk.georgehall.whenthefis.ui.theme.motionItem
 import androidx.compose.foundation.layout.Box
@@ -77,7 +79,7 @@ class TasksViewModel @Inject constructor(private val hub: HubRepository) : ViewM
 }
 
 @Composable
-fun TasksScreen(onOpen: (String) -> Unit, onAdd: () -> Unit, vm: TasksViewModel = hiltViewModel()) {
+fun TasksScreen(onOpen: (String) -> Unit, onAdd: () -> Unit, onArchive: () -> Unit = {}, vm: TasksViewModel = hiltViewModel()) {
     val ui by vm.ui.collectAsStateWithLifecycle()
     val refreshing by vm.refreshing.collectAsStateWithLifecycle()
     var query by rememberSaveable { mutableStateOf("") }
@@ -86,7 +88,8 @@ fun TasksScreen(onOpen: (String) -> Unit, onAdd: () -> Unit, vm: TasksViewModel 
 
     val list = remember(ui.tasks, query, category, showArchived) {
         ui.tasks.filter { t ->
-            (showArchived || !t.archived) && (category == null || t.categoryId == category) &&
+            // Ticked one-offs live in the Completed archive, not the active list.
+            (showArchived || (!t.archived && !t.isComplete)) && (category == null || t.categoryId == category) &&
                 (query.isBlank() || t.title.contains(query, true) || t.notes.orEmpty().contains(query, true))
         }
     }
@@ -95,7 +98,7 @@ fun TasksScreen(onOpen: (String) -> Unit, onAdd: () -> Unit, vm: TasksViewModel 
         Column(Modifier.fillMaxSize()) {
             Column(Modifier.statusBarsPadding().padding(horizontal = 16.dp, vertical = 12.dp)) {
                 Text("Responsibilities", style = MaterialTheme.typography.headlineSmall)
-                Text("${ui.tasks.count { !it.archived }} active", style = MaterialTheme.typography.bodyMedium, color = Aurora.Muted)
+                Text("${ui.tasks.count { !it.archived && !it.isComplete }} active", style = MaterialTheme.typography.bodyMedium, color = Aurora.Muted)
                 Spacer(Modifier.height(12.dp))
                 OutlinedTextField(
                     query, { query = it }, placeholder = { Text("Search") }, singleLine = true, modifier = Modifier.fillMaxWidth(),
@@ -107,12 +110,21 @@ fun TasksScreen(onOpen: (String) -> Unit, onAdd: () -> Unit, vm: TasksViewModel 
                 item { SelectPill("All", category == null, { category = null }) }
                 items(ui.categories, key = { it.id }) { c -> SelectPill(c.name, category == c.id, { category = if (category == c.id) null else c.id }, dot = c.colour) }
                 item { SelectPill("Archived", showArchived, { showArchived = !showArchived }) }
+                item { SelectPill("Completed ›", false, onArchive) }
             }
             Spacer(Modifier.height(8.dp))
             PullToRefreshBox(refreshing, onRefresh = { vm.refresh() }, modifier = Modifier.fillMaxSize()) {
                 LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 100.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     if (list.isEmpty()) item { EmptyState("📋", if (query.isBlank()) "No responsibilities yet" else "No matches", "Tap + to add one.") }
-                    items(list, key = { it.id }) { t -> androidx.compose.foundation.layout.Box(motionItem()) { TaskRow(t, ui) { onOpen(t.id) } } }
+                    // Grouped by who it's for: each person, then Household.
+                    val groups = ui.people.map { p -> p.name to list.filter { it.assigneeType == "person" && it.assigneeId == p.id } } +
+                        ("Household" to list.filter { it.assigneeType == "either" || it.assigneeType == "both" })
+                    val known = groups.flatMap { it.second }.map { it.id }.toSet()
+                    val other = list.filter { it.id !in known }
+                    (groups + ("Other" to other)).filter { it.second.isNotEmpty() }.forEach { (name, tasks) ->
+                        item(key = "h-$name") { SectionHeader(name, tasks.size) }
+                        items(tasks, key = { it.id }) { t -> androidx.compose.foundation.layout.Box(motionItem()) { TaskRow(t, ui) { onOpen(t.id) } } }
+                    }
                 }
             }
         }
@@ -126,8 +138,7 @@ fun TasksScreen(onOpen: (String) -> Unit, onAdd: () -> Unit, vm: TasksViewModel 
 private fun TaskRow(t: TaskEntity, ui: TasksUi, onClick: () -> Unit) {
     val cat = ui.categories.firstOrNull { it.id == t.categoryId }
     val who = when (t.assigneeType) {
-        "either" -> "Either"
-        "both" -> "Both"
+        "either", "both" -> "Household"
         else -> ui.people.firstOrNull { it.id == t.assigneeId }?.name
     }
     val whoColour = ui.people.firstOrNull { it.id == t.assigneeId }?.colour

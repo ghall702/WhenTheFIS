@@ -64,6 +64,9 @@ data class TaskEntity(
     val isGoodStuff: Boolean = false,
     val displayOnIdle: Boolean = false,
     val reminderRepeatMinutes: Int? = null,
+    val isComplete: Boolean = false,
+    val willRemind: Boolean? = null,
+    val reminderText: String? = null,
 )
 
 @Entity(tableName = "people")

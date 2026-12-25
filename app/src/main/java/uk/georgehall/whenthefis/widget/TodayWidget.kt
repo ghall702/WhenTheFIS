@@ -120,6 +120,7 @@ private data class WidgetData(
     val lastSync: Long?,
     val kiosk: Boolean,
     val textSize: Int,
+    val summary: uk.georgehall.whenthefis.data.remote.TodaySummaryDto? = null,
 )
 
 /**
@@ -146,6 +147,7 @@ abstract class ChecklistWidget(private val kind: WidgetKind) : GlanceAppWidget()
             lastSync = e.hub().observeLastSync().first(),
             kiosk = e.store().isKiosk,
             textSize = e.store().widgetTextSize,
+            summary = e.hub().observeSummary().first(),
         )
         provideContent { GlanceTheme { Content(data) } }
     }
@@ -180,6 +182,9 @@ abstract class ChecklistWidget(private val kind: WidgetKind) : GlanceAppWidget()
         val today = board.today.filter { !it.isGoodStuff }
         val overdue = board.overdue.filter { !it.completed && !it.isGoodStuff }
         val done = today.count { it.completed }
+        // Badge: outstanding from the server (overdue in red); the phone's own count only for older servers.
+        val counts = summaryCounts(d.summary, filter, d.me)
+            ?: uk.georgehall.whenthefis.data.remote.CountsDto(today.count { !it.completed } + overdue.size, overdue.size, done)
 
         Column(GlanceModifier.fillMaxSize().background(ImageProvider(R.drawable.widget_bg), colorFilter = tinted(Theme.canvasSoft)).cornerRadius(24.dp).padding(horizontal = 12.dp, vertical = if (small) 8.dp else 12.dp)) {
             // ---- Header: title + refresh; then filter chip + count ----
@@ -192,8 +197,11 @@ abstract class ChecklistWidget(private val kind: WidgetKind) : GlanceAppWidget()
                 }
             }
             val count: @Composable () -> Unit = {
-                if (kind != WidgetKind.Upcoming) Box(GlanceModifier.background(ImageProvider(R.drawable.widget_pill_bg), colorFilter = tinted(Theme.accent)).cornerRadius(20.dp).padding(horizontal = 9.dp, vertical = 4.dp).clickable(open)) {
-                    Text("$done/${today.size}", style = TextStyle(color = FixedColor(Theme.onAccent), fontSize = 12.sp, fontWeight = FontWeight.Medium), maxLines = 1)
+                if (kind != WidgetKind.Upcoming) Box(GlanceModifier.background(ImageProvider(R.drawable.widget_pill_bg), colorFilter = tinted(if (counts.overdue > 0) Color(0xFFC2410C) else Theme.accent)).cornerRadius(20.dp).padding(horizontal = 9.dp, vertical = 4.dp).clickable(open)) {
+                    Text(
+                        if (counts.outstanding == 0) "✓" else "${counts.outstanding} left" + if (counts.overdue > 0) " · ${counts.overdue} late" else "",
+                        style = TextStyle(color = FixedColor(if (counts.overdue > 0) Color.White else Theme.onAccent), fontSize = 12.sp, fontWeight = FontWeight.Medium), maxLines = 1,
+                    )
                 }
             }
             Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -268,17 +276,18 @@ abstract class ChecklistWidget(private val kind: WidgetKind) : GlanceAppWidget()
                 // Group by kitchen column: each person, then Shared.
                 val cols = people.map { it.id to it.name } + ("shared" to "Household")
                 cols.forEach { (id, name) ->
-                    val slots = today.filter { it.column == id }.sortedBy { it.completed }
+                    val slots = today.filter { it.column == id }
                     if (slots.isNotEmpty()) {
-                        item(itemId = ("h$id").hashCode().toLong()) { GroupHeader("$name · ${slots.count { it.completed }}/${slots.size}", k) }
-                        items(slots, itemId = { it.key.hashCode().toLong() }) { Item(it, isOverdue = false, showOwner = false, wide = wide, kiosk = kiosk, k = k) }
+                        val open = slots.filter { !it.completed }
+                        item(itemId = ("h$id").hashCode().toLong()) { GroupHeader(if (open.isEmpty()) "$name · all done ✓" else "$name · ${open.size} left", k) }
+                        items(open, itemId = { it.key.hashCode().toLong() }) { Item(it, isOverdue = false, showOwner = false, wide = wide, kiosk = kiosk, k = k) }
                     }
                 }
                 val known = cols.map { it.first }.toSet()
-                val rest = today.filter { it.column !in known }
+                val rest = today.filter { it.column !in known && !it.completed }
                 items(rest, itemId = { it.key.hashCode().toLong() }) { Item(it, isOverdue = false, showOwner = true, wide = wide, kiosk = kiosk, k = k) }
             } else {
-                items(today.sortedBy { it.completed }, itemId = { it.key.hashCode().toLong() }) { Item(it, isOverdue = false, showOwner = showOwner, wide = wide, kiosk = kiosk, k = k) }
+                items(today.filter { !it.completed }, itemId = { it.key.hashCode().toLong() }) { Item(it, isOverdue = false, showOwner = showOwner, wide = wide, kiosk = kiosk, k = k) }
             }
         }
     }

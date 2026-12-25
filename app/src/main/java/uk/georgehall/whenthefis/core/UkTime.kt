@@ -13,8 +13,21 @@ object UkTime {
     val ZONE: ZoneId = ZoneId.of("Europe/London")
     private val UK = Locale.UK
 
-    fun now(): ZonedDateTime = ZonedDateTime.now(ZONE)
-    fun today(): LocalDate = LocalDate.now(ZONE)
+    /**
+     * Server clock minus device clock, from /config and /sync. "Today" and "now" follow the server, so a phone
+     * with the wrong time (or zone) still agrees with everyone else about what's due and what's overdue.
+     */
+    @Volatile var skewMs: Long = 0L
+
+    /** Records the server's time (RFC 3339) as seen just now. Ignores nonsense. */
+    fun syncWith(serverTime: String?) {
+        val t = serverTime?.let { runCatching { java.time.OffsetDateTime.parse(it).toInstant().toEpochMilli() }.getOrNull() } ?: return
+        val skew = t - System.currentTimeMillis()
+        if (kotlin.math.abs(skew) < 7L * 24 * 3_600_000) skewMs = skew
+    }
+
+    fun now(): ZonedDateTime = ZonedDateTime.ofInstant(java.time.Instant.ofEpochMilli(System.currentTimeMillis() + skewMs), ZONE)
+    fun today(): LocalDate = now().toLocalDate()
     fun todayIso(): String = today().toString()
     fun nowMinutes(): Int = now().let { it.hour * 60 + it.minute }
 

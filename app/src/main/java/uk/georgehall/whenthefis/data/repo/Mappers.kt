@@ -42,6 +42,8 @@ fun TaskDto.toEntity() = TaskEntity(
     pauseFrom = pauseFrom, pauseUntil = pauseUntil,
     isGoodStuff = isGoodStuff && kind == "appointment", displayOnIdle = displayOnIdle && isGoodStuff,
     reminderRepeatMinutes = reminderRepeatMinutes?.takeIf { it > 0 },
+    isComplete = isComplete && recurrence.type == "none",
+    willRemind = willRemind, reminderText = reminderText,
 )
 
 fun RecurrenceDto.toDomain() = Recurrence(type, days.orEmpty(), interval ?: 1, unit ?: "week")

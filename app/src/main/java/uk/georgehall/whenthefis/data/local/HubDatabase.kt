@@ -18,7 +18,7 @@ class Converters {
 
 @Database(
     entities = [SlotEntity::class, TaskEntity::class, PersonEntity::class, CategoryEntity::class, PendingOpEntity::class, MetaEntity::class],
-    version = 4,
+    version = 5,
     exportSchema = true,
 )
 @TypeConverters(Converters::class)
@@ -33,6 +33,15 @@ abstract class HubDatabase : RoomDatabase() {
                 db.execSQL("ALTER TABLE tasks ADD COLUMN reminderOffsets TEXT")
                 db.execSQL("ALTER TABLE tasks ADD COLUMN pauseFrom TEXT")
                 db.execSQL("ALTER TABLE tasks ADD COLUMN pauseUntil TEXT")
+            }
+        }
+
+        /** 1.6.0: completed one-offs and what reminders will do. */
+        val MIGRATION_4_5 = object : Migration(4, 5) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE tasks ADD COLUMN isComplete INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE tasks ADD COLUMN willRemind INTEGER")
+                db.execSQL("ALTER TABLE tasks ADD COLUMN reminderText TEXT")
             }
         }
 

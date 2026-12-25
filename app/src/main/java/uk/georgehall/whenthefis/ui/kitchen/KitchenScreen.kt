@@ -141,6 +141,8 @@ fun KitchenScreen(onBack: () -> Unit, vm: KitchenViewModel = hiltViewModel()) {
     var columnHeightPx by remember { mutableIntStateOf(0) }
     val scale = ui.prefs.size.scale
     val saverData by vm.saver.collectAsStateWithLifecycle()
+    // While this screen is open it's a display: keep checking for changes, and rest overnight.
+    androidx.compose.runtime.DisposableEffect(Unit) { vm.setDisplayOpen(true); onDispose { vm.setDisplayOpen(false) } }
     var resting by rememberSaveable { mutableStateOf(false) }
     // Bumped on every touch; the screensaver starts after the chosen minutes without one.
     var lastTouch by remember { mutableLongStateOf(System.currentTimeMillis()) }
@@ -227,6 +229,7 @@ private fun KitchenHeader(ui: KitchenUi, landscape: Boolean, compact: Boolean, o
         Column(m) {
             Text(if (compact) UkTime.shortDate(ui.date) else UkTime.longDate(ui.date), fontFamily = HeadFont, fontWeight = FontWeight.Bold, fontSize = if (compact) 19.sp else if (landscape) 26.sp else 22.sp, lineHeight = if (compact) 22.sp else 30.sp, color = Aurora.Ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text((if (compact) time else "When The F Is · $time") + if (ui.pending > 0) " · ${ui.pending} to sync" else "", style = MaterialTheme.typography.bodyMedium, color = Aurora.Muted, maxLines = 1)
+            uk.georgehall.whenthefis.ui.components.SyncStatusLine(MaterialTheme.typography.labelSmall, Aurora.Muted)
         }
     }
     val progress: @Composable (Modifier) -> Unit = { m ->
@@ -358,7 +361,7 @@ private fun KitchenColumnView(c: KitchenColumn, ui: KitchenUi, scale: Float, mod
         }
         if (c.overdue.isEmpty() && c.today.isEmpty() && c.later.isEmpty()) {
             Text(
-                if (c.total > 0) "All done 🎉" else if (ui.prefs.ahead == KitchenAhead.Today) "Nothing today" else "Nothing ${ui.prefs.ahead.label.lowercase()}",
+                if (c.total > 0) "All done for today. 🎉" else if (ui.prefs.ahead == KitchenAhead.Today) "Nothing today" else "Nothing ${ui.prefs.ahead.label.lowercase()}",
                 fontSize = (15 * scale).sp, color = Aurora.Muted, modifier = Modifier.padding(14.dp * scale),
             )
         } else {
@@ -370,7 +373,7 @@ private fun KitchenColumnView(c: KitchenColumn, ui: KitchenUi, scale: Float, mod
                 items(c.overdue, key = { "o" + it.key }) {  androidx.compose.foundation.layout.Box(motionItem()) {KitchenCard(it, scale, overdue = true, onToggle, leaves = !ui.prefs.showDone) } }
                 items(c.today, key = { it.key }) {  androidx.compose.foundation.layout.Box(motionItem()) {KitchenCard(it, scale, overdue = false, onToggle, leaves = !ui.prefs.showDone) } }
                 if (c.later.isNotEmpty() && c.overdue.isEmpty() && c.today.isEmpty()) item(key = "nothing-today") {
-                    Text(if (c.total > 0) "All done today 🎉" else "Nothing today", fontSize = (14 * scale).sp, color = Aurora.Muted, modifier = Modifier.padding(horizontal = 6.dp, vertical = 4.dp))
+                    Text(if (c.total > 0) "All done for today. 🎉" else "Nothing today", fontSize = (14 * scale).sp, color = Aurora.Muted, modifier = Modifier.padding(horizontal = 6.dp, vertical = 4.dp))
                 }
                 c.later.forEach { (day, slots) ->
                     item(key = "d$day") { DayHeader(day, ui.date, scale) }

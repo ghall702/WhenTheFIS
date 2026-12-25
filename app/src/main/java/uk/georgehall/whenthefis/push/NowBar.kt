@@ -55,8 +55,14 @@ class NowBar @Inject constructor(
         if (me != null) runCatching {
             // Keep the to-do digest on screen in step: ticked jobs come off it straight away.
             val b = hub.observeBoard(UkTime.todayIso()).first()
-            val done = (b.today + b.overdue).filter { it.completed }
-            notifier.pruneDigest(done.map { "${it.taskId}:${it.dueDate}" }.toSet(), done.map { it.title.trim() }.toSet())
+            val all = b.today + b.overdue
+            val done = all.filter { it.completed }
+            // Jobs no longer listed at all were ticked (missed ones drop off) or removed; only trust that when the
+            // board actually has something in it.
+            val open = all.filter { !it.completed }.map { "${it.taskId}:${it.dueDate}" }.toSet().takeIf { all.isNotEmpty() }
+            notifier.pruneDigest(done.map { "${it.taskId}:${it.dueDate}" }.toSet(), open, UkTime.todayIso())
+            // A reminder still showing for something now ticked (here, on another phone or the website) goes.
+            done.forEach { notifier.cancelFor(it.taskId, it.dueDate, it.profileIdForApi) }
         }
         if (!store.nowBarPinned || me == null || store.isKiosk || !nm.areNotificationsEnabled()) { nm.cancel(NOW_ID); return }
         val today = UkTime.todayIso()

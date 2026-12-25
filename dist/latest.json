@@ -1,10 +1,10 @@
 {
-  "version_code": 10,
-  "version_name": "1.5.0",
-  "apk_url": "https://raw.githubusercontent.com/ghall702/WhenTheFIS/claude/admiring-cerf-fzght3/dist/WhenTheFIs.apk?v=10",
-  "sha256": "3939acaeec57bf8c076223aa9a9e80ab8f79076dea83f63b4713e1c7f394dadc",
-  "size_bytes": 6201024,
+  "version_code": 11,
+  "version_name": "1.6.0",
+  "apk_url": "https://raw.githubusercontent.com/ghall702/WhenTheFIS/claude/admiring-cerf-fzght3/dist/WhenTheFIs.apk?v=11",
+  "sha256": "eb5d892681842bd9658a5d65c0309757dcb68408563e75df6bccf1de1ad6c8bc",
+  "size_bytes": 6233792,
   "min_version_code": 0,
-  "notes": "Copilot fixed. Your next job is pinned on the lock screen / Now Bar with a Done button. Ticked jobs on the kitchen display sparkle and float away. Ready for the to-do digest, which drops jobs as soon as they're ticked.",
-  "released_at": "2026-12-25T21:18:31Z"
+  "notes": "Live sync: every screen, the kitchen display included, updates within a minute and shows 'Updated 14:32' or 'Reconnecting\u2026'. Who is now each person or Household, with categories gone. Ticked one-offs move to a new Completed archive with search and Restore. Today folds ticked jobs into 'Done today'. The widget badge uses the server's counts and lists only what's left. Tasks show what reminders will do, and you get a nudge to add one. You're warned before adding a duplicate. The digest takes lines off as you tick and ends on 'All done'.",
+  "released_at": "2026-12-25T21:56:41Z"
 }

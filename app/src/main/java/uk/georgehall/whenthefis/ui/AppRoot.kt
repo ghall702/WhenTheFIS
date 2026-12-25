@@ -77,6 +77,7 @@ object Routes {
     /** A new appointment already in The Good Stuff. */
     const val NEW_GOOD_STUFF = "edit?good=1"
     const val NOTIFICATIONS = "notifications"
+    const val ARCHIVE = "archive"
     const val KITCHEN = "kitchen"
     const val SLIDESHOW = "slideshow"
 }
@@ -186,7 +187,7 @@ private fun MainShell(vm: AppViewModel, snackbar: SnackbarHostState) {
                 )
             }
             composable(Tab.Tasks.route) {
-                TasksScreen(onOpen = { nav.navigate(Routes.task(it, null)) }, onAdd = { nav.navigate(Routes.edit()) })
+                TasksScreen(onOpen = { nav.navigate(Routes.task(it, null)) }, onAdd = { nav.navigate(Routes.edit()) }, onArchive = { nav.navigate(Routes.ARCHIVE) })
             }
             composable(Tab.Copilot.route) { CopilotScreen() }
             composable(Tab.Settings.route) { SettingsScreen(onLogout = vm::logout, onKitchen = { nav.navigate(Routes.KITCHEN) { launchSingleTop = true } }, onSlideshow = { nav.navigate(Routes.SLIDESHOW) }) }
@@ -210,6 +211,9 @@ private fun MainShell(vm: AppViewModel, snackbar: SnackbarHostState) {
                 uk.georgehall.whenthefis.ui.kitchen.KitchenScreen(onBack = { nav.popBackStack() })
             }
             composable(Routes.SLIDESHOW) { uk.georgehall.whenthefis.ui.slideshow.SlideshowScreen(onBack = { nav.popBackStack() }) }
+            composable(Routes.ARCHIVE) {
+                uk.georgehall.whenthefis.ui.archive.ArchiveScreen(onBack = { nav.popBackStack() }, onOpen = { id, date -> nav.navigate(Routes.task(id, date)) })
+            }
             composable(Routes.NOTIFICATIONS) {
                 NotificationsScreen(onBack = { nav.popBackStack() }, onOpen = { id, date -> nav.navigate(Routes.task(id, date)) })
             }

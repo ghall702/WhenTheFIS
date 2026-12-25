@@ -54,6 +54,35 @@ class SyncWorker @AssistedInject constructor(
     }
 }
 
+/** Every 15 minutes in the background: GET /sync, and a refetch (Room + widgets) only when something changed. */
+@HiltWorker
+class SyncCheckWorker @AssistedInject constructor(
+    @Assisted ctx: Context,
+    @Assisted params: WorkerParameters,
+    private val live: LiveSync,
+    private val store: SessionStore,
+    private val tokens: uk.georgehall.whenthefis.push.PushTokens,
+    private val account: uk.georgehall.whenthefis.data.repo.AccountRepository,
+) : CoroutineWorker(ctx, params) {
+    override suspend fun doWork(): Result {
+        if (store.current == null) return Result.success()
+        // A new UK day (or the midnight job): refetch whatever the stamp says, so the widget rolls over.
+        val day = uk.georgehall.whenthefis.core.UkTime.todayIso()
+        val newDay = store.lastCheckDay != day
+        val ok = live.check(force = newDay || inputData.getBoolean("force", false))
+        if (ok) store.lastCheckDay = day
+        if (inputData.getBoolean("midnight", false)) SyncScheduler.scheduleMidnight(applicationContext)
+        // Daily push re-registration (every account, the kitchen one included: sync pings need no permission).
+        runCatching {
+            val t = tokens.fetch()
+            if (t != null && (System.currentTimeMillis() - store.lastDeviceRegisterAt > 24 * 3_600_000L || t != store.fcmTokenSent || store.serverDeviceId == null)) {
+                account.registerDevice(t)
+            }
+        }
+        return if (ok || runAttemptCount >= 2) Result.success() else Result.retry()
+    }
+}
+
 /** Sends queued ticks / snoozes (from the app, notification buttons or the widget), then refreshes today. */
 @HiltWorker
 class OutboxWorker @AssistedInject constructor(
@@ -89,6 +118,21 @@ class RegisterDeviceWorker @AssistedInject constructor(
 
 @Singleton
 class SyncScheduler @Inject constructor(@ApplicationContext private val ctx: Context) {
+    companion object {
+        /** A refresh just after the next UK midnight, so widgets and lists show the new day. */
+        fun scheduleMidnight(ctx: Context) {
+            val now = uk.georgehall.whenthefis.core.UkTime.now()
+            val next = now.toLocalDate().plusDays(1).atTime(0, 2).atZone(uk.georgehall.whenthefis.core.UkTime.ZONE)
+            val delay = java.time.Duration.between(now, next).toMillis().coerceAtLeast(60_000L)
+            WorkManager.getInstance(ctx).enqueueUniqueWork(
+                "midnight", ExistingWorkPolicy.REPLACE,
+                OneTimeWorkRequestBuilder<SyncCheckWorker>().setInitialDelay(delay, TimeUnit.MILLISECONDS)
+                    .setInputData(androidx.work.workDataOf("force" to true, "midnight" to true))
+                    .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()).build(),
+            )
+        }
+    }
+
     private val wm get() = WorkManager.getInstance(ctx)
     private val online = Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()
 
@@ -96,6 +140,7 @@ class SyncScheduler @Inject constructor(@ApplicationContext private val ctx: Con
         wm.enqueueUniqueWork(
             "sync", ExistingWorkPolicy.REPLACE,
             OneTimeWorkRequestBuilder<SyncWorker>().setConstraints(online)
+                .setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST)
                 .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 30, TimeUnit.SECONDS).build(),
         )
     }
@@ -117,9 +162,11 @@ class SyncScheduler @Inject constructor(@ApplicationContext private val ctx: Con
     }
 
     fun schedulePeriodic() {
+        wm.cancelUniqueWork("periodic-sync") // the old hourly full refresh
+        scheduleMidnight(ctx)
         wm.enqueueUniquePeriodicWork(
-            "periodic-sync", ExistingPeriodicWorkPolicy.KEEP,
-            PeriodicWorkRequestBuilder<SyncWorker>(1, TimeUnit.HOURS).setConstraints(online).build(),
+            "periodic-check", ExistingPeriodicWorkPolicy.UPDATE,
+            PeriodicWorkRequestBuilder<SyncCheckWorker>(15, TimeUnit.MINUTES).setConstraints(online).build(),
         )
     }
 

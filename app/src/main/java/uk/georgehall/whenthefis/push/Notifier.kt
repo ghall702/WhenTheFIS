@@ -57,6 +57,10 @@ data class PushPayload(
     val lines: List<String> = emptyList(),
     /** Digest lines with the job they're about, so a line can be taken off as soon as the job is ticked. */
     val items: List<DigestItem> = emptyList(),
+    /** Digest: how many jobs there were before the server's line cap. */
+    val total: Int? = null,
+    /** Digest: the server says everything's done today. */
+    val allDone: Boolean = false,
 ) {
     val isDigest: Boolean get() = type == "digest"
 
@@ -83,6 +87,8 @@ data class PushPayload(
                 ?: d["expires_at"]?.let { runCatching { (java.time.Instant.parse(it).toEpochMilli() - System.currentTimeMillis()) / 1000 }.getOrNull() },
             repeat = d["repeat"] == "true" || d["type"] == "reminder_repeat",
             tag = d["tag"]?.ifBlank { null },
+            total = d["total"]?.toIntOrNull(),
+            allDone = d["all_done"] == "true",
             items = d["items"]?.let { raw ->
                 runCatching {
                     (kotlinx.serialization.json.Json.parseToJsonElement(raw) as kotlinx.serialization.json.JsonArray).mapNotNull { e ->
@@ -162,9 +168,13 @@ class Notifier @Inject constructor(
 
     fun show(p0: PushPayload, silent: Boolean = false) {
         if (!canPost()) return
+        if (p0.isDigest) {
+            // Never on the kitchen/display account; one per person, replaced in place.
+            if (!store.isKiosk) showDigest(DigestState.from(p0).also(::saveDigest), p0, silent)
+            return
+        }
         // Items carry the lines when the server sends them.
         val p = if (p0.items.isNotEmpty() && p0.lines.isEmpty()) p0.copy(lines = p0.items.map { it.text }) else p0
-        if (p.isDigest) saveDigest(p)
         // Post to the channel the server names; anything missing or unknown goes to reminders.
         val channel = channelFor(p.channel)
         val nid = idFor(p)
@@ -215,15 +225,13 @@ class Notifier @Inject constructor(
 
     private val digestPrefs by lazy { ctx.getSharedPreferences("digest", Context.MODE_PRIVATE) }
 
-    private fun saveDigest(p: PushPayload) {
-        val expiresAt = p.expiresIn?.let { System.currentTimeMillis() + it * 1000 } ?: (System.currentTimeMillis() + 3 * 3_600_000L)
-        val json = kotlinx.serialization.json.buildJsonObject {
-            put("title", kotlinx.serialization.json.JsonPrimitive(p.title)); put("body", kotlinx.serialization.json.JsonPrimitive(p.body))
-            p.tag?.let { put("tag", kotlinx.serialization.json.JsonPrimitive(it)) }
-            p.channel?.let { put("channel", kotlinx.serialization.json.JsonPrimitive(it)) }
-            put("expires_at", kotlinx.serialization.json.JsonPrimitive(expiresAt))
-            put("lines", kotlinx.serialization.json.JsonArray(p.lines.map { kotlinx.serialization.json.JsonPrimitive(it) }))
-            put("items", kotlinx.serialization.json.JsonArray(p.items.map { i ->
+    private fun saveDigest(d: DigestState) {
+        val j = kotlinx.serialization.json.buildJsonObject {
+            fun put(k: String, v: String) = put(k, kotlinx.serialization.json.JsonPrimitive(v))
+            put("tag", d.tag); put("title", d.title); put("body", d.body)
+            put("more", kotlinx.serialization.json.JsonPrimitive(d.more)); put("expires_at", kotlinx.serialization.json.JsonPrimitive(d.expiresAt))
+            put("all_done", kotlinx.serialization.json.JsonPrimitive(d.allDone))
+            put("items", kotlinx.serialization.json.JsonArray(d.items.map { i ->
                 kotlinx.serialization.json.buildJsonObject {
                     put("text", kotlinx.serialization.json.JsonPrimitive(i.text))
                     i.taskId?.let { put("task_id", kotlinx.serialization.json.JsonPrimitive(it)) }
@@ -231,31 +239,53 @@ class Notifier @Inject constructor(
                 }
             }))
         }
-        digestPrefs.edit().putString("last", json.toString()).apply()
+        digestPrefs.edit().putString("state", j.toString()).remove("last").apply()
+    }
+
+    private fun loadDigest(): DigestState? {
+        val o = digestPrefs.getString("state", null)?.let { runCatching { kotlinx.serialization.json.Json.parseToJsonElement(it) as kotlinx.serialization.json.JsonObject }.getOrNull() } ?: return null
+        fun str(k: String) = (o[k] as? kotlinx.serialization.json.JsonPrimitive)?.content
+        val items = PushPayload.from(mapOf("items" to (o["items"]?.toString() ?: "[]"))).items
+        return DigestState(str("tag") ?: return null, str("title").orEmpty(), str("body").orEmpty(), items, str("more")?.toIntOrNull() ?: 0, str("expires_at")?.toLongOrNull() ?: 0L, str("all_done") == "true")
+    }
+
+    private fun showDigest(d: DigestState, p: PushPayload?, silent: Boolean) {
+        val left = d.expiresAt - System.currentTimeMillis()
+        if (left <= 0) return
+        val open = Intent(Intent.ACTION_VIEW, Uri.parse(p?.deepLink?.takeIf { it.startsWith("whenthef://") } ?: "whenthef://today"), ctx, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP
+            putExtra(EXTRA_SERVER_NOTIF, p?.notificationId)
+        }
+        val b = NotificationCompat.Builder(ctx, CH_SUMMARIES)
+            .setSmallIcon(R.drawable.ic_stat_tick)
+            .setContentTitle(d.title)
+            .setContentText(if (d.allDone) d.body else d.items.take(3).joinToString(" · ") { it.text }.ifBlank { d.body })
+            .setAutoCancel(true)
+            .setContentIntent(PendingIntent.getActivity(ctx, d.tag.hashCode(), open, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE))
+            .setCategory(NotificationCompat.CATEGORY_REMINDER)
+            .setTimeoutAfter(left)
+            // A new digest alerts (it replaces the last one); taking a line off re-posts quietly.
+            .setOnlyAlertOnce(false)
+        if (d.allDone) b.setStyle(NotificationCompat.BigTextStyle().bigText(d.body))
+        else b.setStyle(NotificationCompat.InboxStyle().also { st ->
+            st.setBigContentTitle(d.title)
+            d.lines.forEach { st.addLine(it) }
+            if (d.more > 0) st.setSummaryText("+${d.more} more")
+        })
+        if (silent) b.setSilent(true).setOnlyAlertOnce(true)
+        NotificationManagerCompat.from(ctx).notify(d.tag, 0, b.build())
     }
 
     /**
-     * Takes ticked jobs off the digest that's showing: [doneKeys] are "taskId:dueDate" of done jobs, [doneTitles]
-     * their titles (for a server that sends plain lines). When nothing's left it becomes a quiet "All done".
+     * Takes ticked jobs off the digest that's showing ([doneKeys] are "taskId:dueDate"). Silent; when nothing's
+     * left it becomes "All done" for ten minutes.
      */
-    fun pruneDigest(doneKeys: Set<String>, doneTitles: Set<String>) {
-        val raw = digestPrefs.getString("last", null) ?: return
-        val p = runCatching { PushPayload.from(mapOf("type" to "digest")) }.getOrNull() ?: return
-        val o = runCatching { kotlinx.serialization.json.Json.parseToJsonElement(raw) as kotlinx.serialization.json.JsonObject }.getOrNull() ?: return
-        fun str(k: String) = (o[k] as? kotlinx.serialization.json.JsonPrimitive)?.content
-        val expiresAt = str("expires_at")?.toLongOrNull() ?: 0L
-        val left = expiresAt - System.currentTimeMillis()
-        if (left <= 0) { digestPrefs.edit().remove("last").apply(); return }
-        if (str("title")?.startsWith("🎉") == true) return
-        val items = PushPayload.from(mapOf("items" to (o["items"]?.toString() ?: "[]"), "title" to "")).items
-        val lines = PushPayload.from(mapOf("lines" to (o["lines"]?.toString() ?: "[]"), "title" to "")).lines
-        fun titleOf(line: String) = line.substringBefore(" · ").substringBefore(" (missed").trim()
-        val keptItems = items.filter { i -> !(i.taskId != null && i.dueDate != null && "${i.taskId}:${i.dueDate}" in doneKeys) && (i.taskId != null || titleOf(i.text) !in doneTitles) }
-        val keptLines = if (items.isNotEmpty()) keptItems.map { it.text } else lines.filter { titleOf(it) !in doneTitles }
-        if (keptLines.size == lines.size) return
-        val base = p.copy(tag = str("tag"), channel = str("channel"), expiresIn = left / 1000, category = "summary", deepLink = "whenthef://today")
-        if (keptLines.isEmpty()) show(base.copy(title = "🎉 All done for today! 🎉", body = "Everything's ticked off ✨"), silent = true)
-        else show(base.copy(title = str("title").orEmpty(), body = str("body").orEmpty(), lines = keptLines, items = keptItems), silent = true)
+    fun pruneDigest(doneKeys: Set<String>, openKeys: Set<String>? = null, today: String? = null) {
+        val d = loadDigest() ?: return
+        if (System.currentTimeMillis() >= d.expiresAt) { digestPrefs.edit().remove("state").apply(); return }
+        val next = d.without(doneKeys, openKeys, today) ?: return
+        saveDigest(next)
+        showDigest(next, null, silent = true)
     }
 
     private fun actionIntent(action: String, p: PushPayload, nid: Int): PendingIntent {

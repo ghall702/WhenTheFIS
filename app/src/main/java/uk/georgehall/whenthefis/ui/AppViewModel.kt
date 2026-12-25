@@ -1,5 +1,7 @@
 package uk.georgehall.whenthefis.ui
 
+import uk.georgehall.whenthefis.core.UkTime
+
 import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -70,6 +72,10 @@ class AppViewModel @Inject constructor(
             _ready.value = true
             auth.config().onSuccess { c ->
                 store.serverRepeatReminders = (c.features?.get("reminder_repeat") as? kotlinx.serialization.json.JsonPrimitive)?.content == "true"
+                store.featuresJson = c.features?.toString()
+                store.allowBoth = c.assignees?.allowBoth ?: true
+                UkTime.syncWith(c.serverTime)
+                uk.georgehall.whenthefis.core.ServerFlags.load(store)
                 _updateRequired.value = c.minAndroidVersion > BuildConfig.VERSION_CODE
                 // The server says this version is too old: look for the new APK straight away.
                 if (_updateRequired.value) { updater.undismiss(); updater.check() }
@@ -93,7 +99,8 @@ class AppViewModel @Inject constructor(
         lastForegroundSync = now
         viewModelScope.launch { hub.bootstrap() }
         viewModelScope.launch { goodStuff.loadCapabilities(); goodStuff.notifyChanged() }
-        ensurePushRegistered()
+        // Every app open: tell the server this device's token again (every account, kitchen included).
+        ensurePushRegistered(force = true)
     }
 
     fun onSignedIn() {

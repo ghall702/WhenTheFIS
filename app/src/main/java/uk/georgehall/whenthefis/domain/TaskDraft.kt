@@ -61,7 +61,8 @@ data class TaskDraft(
     fun toJson(): JsonObject = buildJsonObject {
         put("title", nTitle)
         put("notes", nNotes)
-        put("category_id", categoryId)
+        // Categories are off on current servers: never send one unless it was actually chosen.
+        categoryId?.let { put("category_id", it) }
         put("assignee_type", assigneeType)
         put("assignee_id", nAssigneeId)
         put("waiting_on_id", waitingOnId)

@@ -88,10 +88,13 @@ fun Board.filtered(f: PersonFilter, me: String?) = copy(
  */
 fun SlotEntity.toDomain(): Slot {
     val either = assigneeType == "either"
+    // Old "both" tasks show under Household too, still with one tick box per person.
+    val household = either || assigneeType == "both"
+    val cats = uk.georgehall.whenthefis.core.ServerFlags.categories
     return Slot(
-        key, taskId, title, dueDate, dueTime, kind, notes, if (either) "shared" else column, if (either) null else ownerId,
+        key, taskId, title, dueDate, dueTime, kind, notes, if (household) "shared" else column, if (either) null else ownerId,
         if (either) null else owner, ownerColour, assigneeType,
-        categoryId, categoryName, categoryColour, waitingOn, steps, recurrenceText, SlotStatus.of(status), completed, completedBy, pending, isGoodStuff,
+        categoryId.takeIf { cats }, categoryName.takeIf { cats }, categoryColour.takeIf { cats }, waitingOn, steps, recurrenceText, SlotStatus.of(status), completed, completedBy, pending, isGoodStuff,
     )
 }
 
@@ -126,4 +129,18 @@ data class Recurrence(val type: String = "none", val days: List<Int> = emptyList
         else -> type
     }
     companion object { val DAY_NAMES = listOf("Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat") }
+}
+
+/** One choice in "Who": a person, or the Household (assignee_type "either", no id). */
+data class AssigneeChoice(val label: String, val assigneeType: String, val assigneeId: String?, val colour: String? = null)
+
+/**
+ * Exactly the people from /people, then Household as /config describes it. "Both" only if the server still
+ * allows it (1.10.0 doesn't); Either is never offered under that name.
+ */
+fun assigneeChoices(people: List<Person>, household: uk.georgehall.whenthefis.data.remote.HouseholdAssigneeDto?, allowBoth: Boolean): List<AssigneeChoice> {
+    val h = household ?: uk.georgehall.whenthefis.data.remote.HouseholdAssigneeDto()
+    return people.map { AssigneeChoice(it.name, "person", it.id, it.colour) } +
+        AssigneeChoice(h.label.ifBlank { "Household" }, h.assigneeType, h.assigneeId) +
+        listOfNotNull(AssigneeChoice("Everyone ticks", "both", null).takeIf { allowBoth })
 }
