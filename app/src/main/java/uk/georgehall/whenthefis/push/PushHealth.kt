@@ -52,7 +52,7 @@ data class HealthCheck(
  * extra layer each maker adds: Samsung's sleeping apps, Honor's App launch manager, Pixel's adaptive battery.
  */
 @Singleton
-class PushHealth @Inject constructor(@ApplicationContext private val ctx: Context, private val tokens: PushTokens) {
+class PushHealth @Inject constructor(@ApplicationContext private val ctx: Context, private val tokens: PushTokens, private val notifier: Notifier) {
     val brand = Brand.current()
 
     suspend fun checks(): List<HealthCheck> = withContext(Dispatchers.IO) {
@@ -85,6 +85,12 @@ class PushHealth @Inject constructor(@ApplicationContext private val ctx: Contex
             list += HealthCheck(
                 "hibernate", "Won't be paused if unused", "Turn off “Pause app activity if unused”, so Android never resets the app.",
                 hibernation == UnusedAppRestrictionsConstants.DISABLED, "Open",
+            )
+        }
+        notifier.canPostLiveUpdates()?.let { allowed ->
+            list += HealthCheck(
+                "live", if (brand == Brand.Samsung) "Reminders in the Now Bar" else "Reminders as Live Updates",
+                "Lets a reminder that's coming up sit on the lock screen with a countdown until it's done.", allowed, "Allow",
             )
         }
         when (brand) {
@@ -122,6 +128,10 @@ class PushHealth @Inject constructor(@ApplicationContext private val ctx: Contex
             "battery" -> listOf(
                 Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:$pkg")),
                 Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS), appDetails,
+            )
+            "live" -> listOf(
+                Intent("android.settings.MANAGE_APP_PROMOTED_NOTIFICATIONS").putExtra(Settings.EXTRA_APP_PACKAGE, pkg),
+                Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, pkg),
             )
             "hibernate" -> listOf(IntentCompat.createManageUnusedAppRestrictionsIntent(ctx, pkg), appDetails)
             "samsung" -> listOf(

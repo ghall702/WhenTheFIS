@@ -16,6 +16,7 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import dagger.hilt.android.qualifiers.ApplicationContext
 import uk.georgehall.whenthefis.MainActivity
+import uk.georgehall.whenthefis.core.UkTime
 import uk.georgehall.whenthefis.R
 import uk.georgehall.whenthefis.ui.theme.colourFor
 import androidx.compose.ui.graphics.toArgb
@@ -44,6 +45,8 @@ data class PushPayload(
     val channel: String? = null,
     val webUrl: String? = null,
     val settingsUrl: String? = null,
+    /** HH:MM, from the push if the server sends it, otherwise looked up in the cache. */
+    val dueTime: String? = null,
 ) {
     val isTaskReminder: Boolean get() = category == "task_reminder" || type == "reminder" || type == "snooze"
 
@@ -63,6 +66,7 @@ data class PushPayload(
             channel = d["channel"]?.ifBlank { null },
             webUrl = d["web_url"]?.ifBlank { null },
             settingsUrl = d["settings_url"]?.ifBlank { null },
+            dueTime = d["due_time"]?.ifBlank { null }?.take(5),
         )
     }
 }
@@ -149,6 +153,8 @@ class Notifier @Inject constructor(
             .setPriority(if (channel == CH_REMINDERS) NotificationCompat.PRIORITY_HIGH else NotificationCompat.PRIORITY_DEFAULT)
             .setCategory(if (channel == CH_REMINDERS) NotificationCompat.CATEGORY_REMINDER else NotificationCompat.CATEGORY_MESSAGE)
 
+        liveUpdate(b, p)
+
         if (p.isTaskReminder && p.taskId != null && p.dueDate != null) {
             // On the shared kitchen account a one-tap Done can't say who did it, so only per-person ("both")
             // reminders get Done there; for the rest, tapping the notification opens the task to tick it.
@@ -168,6 +174,48 @@ class Notifier @Inject constructor(
     }
 
     fun cancel(nid: Int) = NotificationManagerCompat.from(ctx).cancel(nid)
+
+    /** Clears a reminder (and its Now Bar Live Update) once the job is ticked anywhere. */
+    fun cancelFor(taskId: String, dueDate: String, profileId: String?) =
+        cancel(idFor(PushPayload(type = "reminder", title = "", body = "", taskId = taskId, dueDate = dueDate, profileId = profileId)))
+
+    /**
+     * Android 16 Live Updates, which Samsung's One UI 8 shows in the Now Bar and status bar (and Pixels show as a
+     * status-bar chip): a timed reminder becomes a pinned notification with a live countdown to the due time, a
+     * short chip ("in 15m") and Done / Snooze, until it's ticked, snoozed, or an hour past due. Older phones just
+     * get the normal reminder. Uses the documented extras directly, so it works without newer build tools.
+     */
+    private fun liveUpdate(b: NotificationCompat.Builder, p: PushPayload) {
+        if (!store.liveUpdates || !p.isTaskReminder || p.taskId == null || p.dueDate == null) return
+        val time = UkTime.parseTime(p.dueTime) ?: return
+        val due = java.time.LocalDate.parse(p.dueDate).atTime(time).atZone(UkTime.ZONE).toInstant().toEpochMilli()
+        val now = System.currentTimeMillis()
+        if (due < now - 60 * 60_000L || due > now + 12 * 3_600_000L) return // only for something close at hand
+        b.setOngoing(true)
+            .setAutoCancel(false)
+            .setOnlyAlertOnce(true)
+            .setWhen(due).setShowWhen(true)
+            .setUsesChronometer(due > now).setChronometerCountDown(due > now)
+            .setTimeoutAfter((due + 60 * 60_000L - now).coerceAtLeast(15 * 60_000L))
+            .setCategory(NotificationCompat.CATEGORY_REMINDER)
+        val mins = ((due - now) / 60_000L).toInt()
+        val chip = when {
+            mins <= 0 -> "Now"
+            mins < 60 -> "${mins}m"
+            else -> "%d:%02d".format(time.hour, time.minute)
+        }
+        b.addExtras(android.os.Bundle().apply {
+            putBoolean("android.requestPromotedOngoing", true) // Notification.EXTRA_REQUEST_PROMOTED_ONGOING
+            putString("android.shortCriticalText", chip) // Notification.EXTRA_SHORT_CRITICAL_TEXT
+        })
+    }
+
+    /** Whether Android lets this app post Live Updates (Android 16+); null on older phones where it doesn't apply. */
+    fun canPostLiveUpdates(): Boolean? {
+        if (Build.VERSION.SDK_INT < 36) return null
+        val nm = ctx.getSystemService(android.app.NotificationManager::class.java) ?: return null
+        return runCatching { nm.javaClass.getMethod("canPostPromotedNotifications").invoke(nm) as Boolean }.getOrNull()
+    }
 
     /** "Update available" — tapping opens the app's update prompt. */
     fun showUpdateAvailable(versionName: String, notes: String?, required: Boolean) {

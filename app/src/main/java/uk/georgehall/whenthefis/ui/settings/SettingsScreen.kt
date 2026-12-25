@@ -165,6 +165,15 @@ fun SettingsScreen(onLogout: () -> Unit, onKitchen: () -> Unit = {}, onSlideshow
             }
         }
 
+        if (Build.VERSION.SDK_INT >= 36) {
+            AuroraCard(Modifier.fillMaxWidth().padding(top = 10.dp)) {
+                Toggle(
+                    "Reminders in the Now Bar",
+                    "A reminder that's due soon stays on the lock screen with a countdown and a Done button until it's ticked.",
+                    ui.liveUpdates, vm::setLiveUpdates,
+                )
+            }
+        }
         ReliableReminders()
 
         SectionHeader("Kitchen display")

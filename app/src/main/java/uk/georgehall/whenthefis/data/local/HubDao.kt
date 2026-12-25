@@ -40,6 +40,10 @@ interface HubDao {
     @Query("UPDATE slots SET completed = :done, pending = 1, status = CASE WHEN :done THEN 'done' ELSE :fallbackStatus END, completedBy = CASE WHEN :done THEN COALESCE(:completedByName, completedBy) ELSE NULL END WHERE taskId = :taskId AND dueDate = :dueDate AND (:ownerId IS NULL OR ownerId = :ownerId)")
     suspend fun markSlot(taskId: String, dueDate: String, ownerId: String?, done: Boolean, fallbackStatus: String, completedByName: String? = null)
 
+    /** The due time of an occurrence, from whichever cached board has it. */
+    @Query("SELECT dueTime FROM slots WHERE taskId = :taskId AND dueDate = :dueDate AND dueTime IS NOT NULL LIMIT 1")
+    suspend fun dueTimeFor(taskId: String, dueDate: String): String?
+
     @Query("DELETE FROM slots WHERE boardDate < :before")
     suspend fun pruneBefore(before: String)
 

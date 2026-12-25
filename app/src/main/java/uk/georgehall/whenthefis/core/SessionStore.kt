@@ -171,6 +171,11 @@ class SessionStore @Inject constructor(@ApplicationContext context: Context) {
         get() = prefs.getBoolean("asked_notification_permission", false)
         set(v) = prefs.edit { putBoolean("asked_notification_permission", v) }
 
+    /** Timed reminders as Live Updates (Samsung Now Bar, status-bar chip) on Android 16+. */
+    var liveUpdates: Boolean
+        get() = prefs.getBoolean("live_updates", true)
+        set(v) = prefs.edit { putBoolean("live_updates", v) }
+
     var screensaverMinutes: Int
         get() = prefs.getInt("screensaver_minutes", 15)
         set(v) = prefs.edit { putInt("screensaver_minutes", v) }

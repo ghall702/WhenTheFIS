@@ -13,6 +13,7 @@ class HubMessagingService : FirebaseMessagingService() {
     @Inject lateinit var notifier: Notifier
     @Inject lateinit var sync: SyncScheduler
     @Inject lateinit var store: SessionStore
+    @Inject lateinit var dao: uk.georgehall.whenthefis.data.local.HubDao
     @Inject lateinit var goodStuff: uk.georgehall.whenthefis.data.repo.GoodStuffRepository
 
     override fun onNewToken(token: String) {
@@ -32,7 +33,13 @@ class HubMessagingService : FirebaseMessagingService() {
                 notifier.show(PushPayload(type = "summary", title = n.title ?: "When The F Is", body = n.body.orEmpty(), channel = Notifier.CH_SUMMARIES))
             }
             else -> {
-                notifier.show(PushPayload.from(data))
+                var p = PushPayload.from(data)
+                // The Now Bar countdown needs the due time; the push may not carry it, the cache usually does.
+                if (p.isTaskReminder && p.dueTime == null && p.taskId != null && p.dueDate != null) {
+                    val t = runCatching { kotlinx.coroutines.runBlocking { dao.dueTimeFor(p.taskId!!, p.dueDate!!) } }.getOrNull()
+                    if (t != null) p = p.copy(dueTime = t.take(5))
+                }
+                notifier.show(p)
                 // Keep the cached board and unread badge in step with what the server just told us.
                 sync.syncNow()
             }
