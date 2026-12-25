@@ -1,5 +1,7 @@
 package uk.georgehall.whenthefis.ui.kitchen
 
+import androidx.compose.material.icons.rounded.Event
+
 import uk.georgehall.whenthefis.ui.theme.Motion
 
 import androidx.compose.ui.graphics.graphicsLayer
@@ -379,6 +381,63 @@ private fun KitchenColumnView(c: KitchenColumn, ui: KitchenUi, scale: Float, mod
     }
 }
 
+/** A calendar event on the kitchen display: a date tile, the title, and "Calendar · Sat 27 Dec · 14:00". No tick. */
+@Composable
+private fun EventCard(s: Slot, scale: Float) {
+    val theme = Themes.current
+    val accent = colourFor(s.categoryColour ?: s.ownerColour)
+    val cardShape = RoundedCornerShape(minOf(16.dp * scale.coerceAtMost(1.3f), theme.radius))
+    val date = runCatching { UkTime.parse(s.dueDate) }.getOrNull()
+    Row(
+        Modifier.fillMaxWidth().themedCard(cardShape).clip(cardShape)
+            .background(Aurora.VioletWash.copy(alpha = .55f).compositeOver(Aurora.Card))
+            .border(maxOf(1.dp, theme.borderWidth.coerceAtMost(2.5.dp)), Aurora.Violet.copy(alpha = .35f), cardShape)
+            .semantics(mergeDescendants = true) {}
+            .padding(CARD_PAD_DP.dp * scale),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        // Little tear-off calendar tile: month on top, day number underneath.
+        val tile = (44 * scale).dp
+        Column(
+            Modifier.width(tile).clip(RoundedCornerShape((10 * scale).dp)).background(Aurora.Card)
+                .border(1.dp, Aurora.Violet.copy(alpha = .3f), RoundedCornerShape((10 * scale).dp)),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Box(Modifier.fillMaxWidth().background(accent.takeIf { s.categoryColour != null } ?: Aurora.Violet), contentAlignment = Alignment.Center) {
+                Text(
+                    date?.month?.getDisplayName(java.time.format.TextStyle.SHORT, java.util.Locale.UK)?.uppercase().orEmpty(),
+                    fontSize = (9.5f * scale).sp, fontWeight = FontWeight.Bold, color = Color.White, maxLines = 1,
+                )
+            }
+            Text(
+                date?.dayOfMonth?.toString().orEmpty(), fontFamily = HeadFont, fontWeight = FontWeight.Bold,
+                fontSize = (19 * scale).sp, lineHeight = (22 * scale).sp, color = Aurora.Ink,
+                modifier = Modifier.padding(vertical = (2 * scale).dp),
+            )
+        }
+        Spacer(Modifier.width((12 * scale).dp))
+        Column(Modifier.weight(1f)) {
+            Text(
+                s.title, fontSize = (TITLE_SP * scale).sp, lineHeight = (TITLE_SP * scale * 1.2f).sp, fontWeight = FontWeight.SemiBold,
+                color = Aurora.Ink, maxLines = 3, overflow = TextOverflow.Ellipsis,
+            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Rounded.Event, null, tint = Aurora.Violet, modifier = Modifier.size((META_SP * scale * 1.25f).dp))
+                Spacer(Modifier.width(4.dp))
+                Text(
+                    listOfNotNull(
+                        "Calendar",
+                        date?.let { UkTime.shortDate(it) },
+                        UkTime.hhmm(s.dueTime) ?: "All day",
+                        s.categoryName,
+                    ).joinToString(" · "),
+                    fontSize = (META_SP * scale).sp, color = Aurora.Violet, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+    }
+}
+
 @Composable
 private fun DayHeader(day: LocalDate, today: LocalDate, scale: Float) {
     val label = if (day == today.plusDays(1)) "Tomorrow" else UkTime.shortDate(day)
@@ -390,6 +449,8 @@ private fun DayHeader(day: LocalDate, today: LocalDate, scale: Float) {
 
 @Composable
 private fun KitchenCard(s: Slot, scale: Float, overdue: Boolean, onToggle: (Slot) -> Unit, leaves: Boolean = true) {
+    // A calendar event (an appointment) isn't something to tick: it gets its own calendar box instead.
+    if (s.kind == "appointment" && !s.isGoodStuff) { EventCard(s, scale); return }
     val haptics = rememberHaptics()
     // The moment a job becomes done: the card glows, the tick pops, sparkles burst from it, then (when done jobs
     // are hidden) it floats up and fades away while the list closes the gap underneath.

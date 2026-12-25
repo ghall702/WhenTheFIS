@@ -157,7 +157,9 @@ class KitchenViewModel @Inject constructor(
         val hidden = categories.filter { it.isPrivate }.map { it.id }.toSet()
         fun visible(s: Slot) = s.categoryId == null || s.categoryId !in hidden
         val today = b.today.filter(::visible)
-        val overdue = b.overdue.filter { visible(it) && (!it.completed || it.key in recent) && !it.isGoodStuff }
+        // Calendar events are never "missed": they just happened.
+        val overdue = b.overdue.filter { visible(it) && (!it.completed || it.key in recent) && !it.isGoodStuff && it.kind != "appointment" }
+        fun chore(s: Slot) = !s.isGoodStuff && s.kind != "appointment"
         val cols = people.map { Triple(it.id, it.name, it.colour) } + Triple("shared", "Household", "slate")
         KitchenUi(
             date = d, now = c,
@@ -169,14 +171,14 @@ class KitchenViewModel @Inject constructor(
                     // A job that's just been ticked stays where it is while it celebrates, then leaves (or drops to the bottom).
                     today = mine.filter { !it.completed || it.key in recent } + if (p.showDone) mine.filter { it.completed && it.key !in recent } else emptyList(),
                     // Counts use every job, even when done ones are hidden.
-                    done = mine.count { it.completed && !it.isGoodStuff }, total = mine.count { !it.isGoodStuff },
+                    done = mine.count { it.completed && chore(it) }, total = mine.count { chore(it) },
                     later = laterMap.entries.sortedBy { it.key }.mapNotNull { (day, slots) ->
                         val list = slots.filter { visible(it) && it.column == id && (p.showDone || !it.completed || it.key in recent) }
                         if (list.isEmpty()) null else UkTime.parse(day) to list
                     },
                 )
             },
-            done = today.count { it.completed && !it.isGoodStuff }, total = today.count { !it.isGoodStuff },
+            done = today.count { it.completed && chore(it) }, total = today.count { chore(it) },
             prefs = p, refreshing = st.first, error = st.second, pending = pending,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), KitchenUi(prefs = prefs.value))
