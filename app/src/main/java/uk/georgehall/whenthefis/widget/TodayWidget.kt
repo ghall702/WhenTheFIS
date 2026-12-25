@@ -158,7 +158,7 @@ abstract class ChecklistWidget(private val kind: WidgetKind) : GlanceAppWidget()
         val nextFilter = filterKeys[(filterKeys.indexOf(filterKey).coerceAtLeast(0) + 1) % filterKeys.size]
         val filterLabel = when (filter) {
             PersonFilter.Me -> "Me"
-            PersonFilter.Shared -> "Shared"
+            PersonFilter.Shared -> "Household"
             PersonFilter.Everyone -> "Everyone"
             is PersonFilter.Of -> d.people.firstOrNull { it.id == filter.id }?.name?.substringBefore(' ') ?: "Person"
         }
@@ -248,7 +248,7 @@ abstract class ChecklistWidget(private val kind: WidgetKind) : GlanceAppWidget()
             items(overdue, itemId = { ("o" + it.key).hashCode().toLong() }) { Item(it, isOverdue = true, showOwner = showOwner, wide = wide, kiosk = kiosk) }
             if (filter == PersonFilter.Everyone) {
                 // Group by kitchen column: each person, then Shared.
-                val cols = people.map { it.id to it.name } + ("shared" to "Shared")
+                val cols = people.map { it.id to it.name } + ("shared" to "Household")
                 cols.forEach { (id, name) ->
                     val slots = today.filter { it.column == id }.sortedBy { it.completed }
                     if (slots.isNotEmpty()) {

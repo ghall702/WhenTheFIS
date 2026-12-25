@@ -5,8 +5,8 @@
     <string name="widget_today_description">Your tasks for today. Resize it, tap the filter to switch person, tick from the home screen.</string>
     <string name="widget_everyone_name">Everyone\'s tasks</string>
     <string name="widget_everyone_description">All of today\'s jobs for the whole household, grouped by person.</string>
-    <string name="widget_shared_name">Shared jobs</string>
-    <string name="widget_shared_description">Today\'s shared jobs that anyone can do.</string>
+    <string name="widget_shared_name">Household jobs</string>
+    <string name="widget_shared_description">Today\'s household jobs that anyone can do.</string>
     <string name="widget_upcoming_name">Coming up</string>
     <string name="widget_upcoming_description">The next few days of tasks at a glance.</string>
     <string name="channel_reminders">Reminders</string>

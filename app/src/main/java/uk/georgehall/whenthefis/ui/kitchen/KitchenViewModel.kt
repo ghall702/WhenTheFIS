@@ -129,7 +129,7 @@ class KitchenViewModel @Inject constructor(
         fun visible(s: Slot) = s.categoryId == null || s.categoryId !in hidden
         val today = b.today.filter(::visible)
         val overdue = b.overdue.filter { visible(it) && !it.completed && !it.isGoodStuff }
-        val cols = people.map { Triple(it.id, it.name, it.colour) } + Triple("shared", "Shared", "slate")
+        val cols = people.map { Triple(it.id, it.name, it.colour) } + Triple("shared", "Household", "slate")
         KitchenUi(
             date = d, now = c,
             columns = cols.map { (id, name, colour) ->

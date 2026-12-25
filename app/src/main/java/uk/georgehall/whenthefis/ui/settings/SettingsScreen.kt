@@ -168,7 +168,7 @@ fun SettingsScreen(onLogout: () -> Unit, onKitchen: () -> Unit = {}, onSlideshow
         ReliableReminders()
 
         SectionHeader("Kitchen display")
-        Text("A full-screen board with a column for each person and Shared. Great on a tablet on the wall.", style = MaterialTheme.typography.bodySmall, color = Aurora.Muted)
+        Text("A full-screen board with a column for each person and one for the household. Great on a tablet on the wall.", style = MaterialTheme.typography.bodySmall, color = Aurora.Muted)
         Spacer(Modifier.height(8.dp))
         GhostPillButton("Open kitchen display", onKitchen, Modifier.fillMaxWidth(), icon = Icons.Rounded.Kitchen)
         androidx.compose.foundation.layout.Spacer(Modifier.height(8.dp))
@@ -191,7 +191,7 @@ fun SettingsScreen(onLogout: () -> Unit, onKitchen: () -> Unit = {}, onSlideshow
             listOf(
                 "My tasks" to uk.georgehall.whenthefis.widget.TodayWidgetReceiver::class.java,
                 "Everyone" to uk.georgehall.whenthefis.widget.EveryoneWidgetReceiver::class.java,
-                "Shared" to uk.georgehall.whenthefis.widget.SharedWidgetReceiver::class.java,
+                "Household" to uk.georgehall.whenthefis.widget.SharedWidgetReceiver::class.java,
                 "Coming up" to uk.georgehall.whenthefis.widget.UpcomingWidgetReceiver::class.java,
             ).forEach { (label, cls) ->
                 SelectPill("+ $label", false, {
@@ -206,7 +206,7 @@ fun SettingsScreen(onLogout: () -> Unit, onKitchen: () -> Unit = {}, onSlideshow
         Spacer(Modifier.height(6.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             SelectPill("My tasks", ui.widgetPerson == "me", { vm.setWidgetPerson("me") })
-            SelectPill("Shared", ui.widgetPerson == "shared", { vm.setWidgetPerson("shared") })
+            SelectPill("Household", ui.widgetPerson == "shared", { vm.setWidgetPerson("shared") })
             SelectPill("Everyone", ui.widgetPerson == "all", { vm.setWidgetPerson("all") })
         }
 

@@ -141,10 +141,21 @@ class GoodStuffTest {
 
     @Test fun chimeIsGentle() {
         val pcm = Chime.render()
-        assertEquals((Chime.RATE * 1.4).toInt(), pcm.size)
+        assertEquals((Chime.RATE * 1.9).toInt(), pcm.size)
+        // Writes a preview to listen to: app/build/chime-preview.wav
+        java.io.File("build/chime-preview.wav").apply { parentFile?.mkdirs() }.writeBytes(wav(pcm))
         val peak = pcm.maxOf { abs(it.toInt()) }
         assertTrue(peak in 8000..(Short.MAX_VALUE * 0.33).toInt())
         // Fades out: the last 50 ms are near silent.
         assertTrue(pcm.takeLast(Chime.RATE / 20).maxOf { abs(it.toInt()) } < 600)
+    }
+
+    private fun wav(pcm: ShortArray): ByteArray {
+        val data = java.nio.ByteBuffer.allocate(44 + pcm.size * 2).order(java.nio.ByteOrder.LITTLE_ENDIAN)
+        data.put("RIFF".toByteArray()).putInt(36 + pcm.size * 2).put("WAVE".toByteArray())
+        data.put("fmt ".toByteArray()).putInt(16).putShort(1).putShort(1).putInt(Chime.RATE).putInt(Chime.RATE * 2).putShort(2).putShort(16)
+        data.put("data".toByteArray()).putInt(pcm.size * 2)
+        pcm.forEach { data.putShort(it) }
+        return data.array()
     }
 }

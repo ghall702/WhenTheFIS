@@ -42,7 +42,7 @@ Already installed? Install the new APK over the top. Your data and sign-in are k
 
 ### Kitchen display
 
-A full-screen board for a tablet on the wall: one column per person plus **Shared**.
+A full-screen board for a tablet on the wall: one column per person plus **Household**.
 Missed jobs go at the top, then to-do, then done. Tap a job to tick it: on the shared kitchen account it asks **Who did this?** first, so the right person gets the credit.
 
 <p align="center">
@@ -63,7 +63,7 @@ Missed jobs go at the top, then to-do, then done. Tap a job to tick it: on the s
 
 | | |
 | --- | --- |
-| ✅ **Today** | Banner with progress and day-by-day navigation. Sticky filter chips (Me · Shared · each person) with a done/total pill. Overdue, Today, Done and Coming up sections. Pull to refresh. |
+| ✅ **Today** | Banner with progress and day-by-day navigation. Sticky filter chips (Me · Household · each person) with a done/total pill. Overdue, Today, Done and Coming up sections. Pull to refresh. |
 | 👆 **Gestures** | Swipe right to tick or untick, with a spring bounce and haptics. Swipe left to snooze (15m / 1h / 3h) or hand over. Snackbar Undo. |
 | 📅 **Calendar** | Date strip from 30 days back to 120 days ahead, with dots for busy days. Filters and that day's jobs. |
 | 📋 **Tasks** | Search, categories and archive. Detail screen with steps, notes, hand-overs and the next 10 dates. Editor with UK-style repeats: daily, chosen days (Mon-first), weekly, fortnightly, monthly, yearly or custom. |
@@ -73,7 +73,7 @@ Missed jobs go at the top, then to-do, then done. Tap a job to tick it: on the s
 | 🖼️ **Slideshow photos** | Settings → Slideshow photos: add pictures, frame each one in a 16:9 crop (drag and pinch), re-crop or delete later. |
 | 🔔 **Chime** | A soft two-note chime when a job is ticked (not when unticked), on the phone and the kitchen display. It stays quiet when the phone is on silent or vibrate, and can be switched off in Settings. |
 | 🍳 **Kitchen display** | Landscape-first wall board. Six sizes. **How far ahead**: today, this week, this month or this year, with each later day under its own heading. Show or hide done and missed jobs, keep the screen awake. **Screensaver** (header button, or after 5, 15, 30 or 60 minutes without a touch, or never): your slideshow, a big clock, the next job with a dot if any were missed, and Good Stuff countdowns. Tap to wake. Refresh button, auto-refresh every 5 minutes, rolls over at midnight. Private categories are hidden. On the shared kitchen account (or with **Shared kitchen display** switched on), ticking asks **Who did this?** before anything is sent. |
-| 🏠 **Widgets** | **My tasks** (yours plus everything Shared), **Everyone's tasks**, **Shared jobs** and **Coming up**. All resizable, each with its own person filter, a refresh button, and ticking from the home screen. |
+| 🏠 **Widgets** | **My tasks** (yours plus everything for the household), **Everyone's tasks**, **Household jobs** and **Coming up**. All resizable, each with its own person filter, a refresh button, and ticking from the home screen. |
 | 🔔 **Push** | The server decides what to send and when; the app shows it in one of three channels (Reminders, Summaries, Activity). Reminders have **Done** and **Snooze 15m** buttons that work without opening the app. **Settings → Notification settings** opens your settings on the website, already signed in. |
 | 🛡️ **Reliable reminders** | Settings → Reliable reminders checks everything on the phone that can block notifications (permission, the Reminders channel, battery, background use, standby, "pause if unused"), with a one-tap fix for each. It has steps for **Samsung** (Never sleeping apps), **Honor** (App launch) and **Pixel** (Adaptive Battery), plus **Send a test to this phone**, which tells you whether the problem is the phone or the server. The phone also re-registers with the server every day, by itself. Server requirements: [docs/PUSH_SERVER_CHECKLIST.md](docs/PUSH_SERVER_CHECKLIST.md). |
 | ✨ **Motion** | Screens slide and fade with Material's emphasised easing. Lists glide when something is ticked or added. Cards and buttons give a little when pressed, counters roll, and the kitchen screensaver fades in with a Ken Burns slideshow and a rolling clock. |

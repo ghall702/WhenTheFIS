@@ -1,10 +1,10 @@
 {
-  "version_code": 4,
-  "version_name": "1.3.0",
-  "apk_url": "https://raw.githubusercontent.com/ghall702/WhenTheFIS/claude/admiring-cerf-fzght3/dist/WhenTheFIs.apk?v=4",
-  "sha256": "2c2f53edefaa4503f96254c6724fafb226881ec2152cedc4d722876152f3207e",
-  "size_bytes": 6167039,
+  "version_code": 5,
+  "version_name": "1.3.1",
+  "apk_url": "https://raw.githubusercontent.com/ghall702/WhenTheFIS/claude/admiring-cerf-fzght3/dist/WhenTheFIs.apk?v=5",
+  "sha256": "9c6e07b0cc34418e54554f958ad0e2c612ea9838ca94c74e1ea9f492090e3f0e",
+  "size_bytes": 6167043,
   "min_version_code": 0,
-  "notes": "18 themes in Settings \u2192 Appearance (Android 14 is the original). The Good Stuff: countdowns, ideas, coming up and Happy memories with notes and photos. Slideshow photos and a kitchen screensaver. Kitchen display can look ahead to the end of the week, month or year. Reliable reminders: a checklist with fixes for Samsung, Honor and Pixel, and a test button. My tasks widget now includes Shared. Smoother motion everywhere, and a soft chime when a job is done.",
-  "released_at": "2026-12-25T15:29:54Z"
+  "notes": "Shared is now called Household everywhere. A more magical chime when a job is done.",
+  "released_at": "2026-12-25T15:56:33Z"
 }

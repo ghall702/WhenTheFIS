@@ -175,7 +175,7 @@ fun CalendarScreen(onOpenTask: (Slot) -> Unit, onAdd: (String) -> Unit, vm: Cale
             }
             Row(Modifier.padding(horizontal = 16.dp, vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 SelectPill("Me", ui.filter == PersonFilter.Me, { vm.setFilter(PersonFilter.Me) })
-                SelectPill("Shared", ui.filter == PersonFilter.Shared, { vm.setFilter(PersonFilter.Shared) })
+                SelectPill("Household", ui.filter == PersonFilter.Shared, { vm.setFilter(PersonFilter.Shared) })
                 SelectPill("Everyone", ui.filter == PersonFilter.Everyone, { vm.setFilter(PersonFilter.Everyone) })
             }
             PullToRefreshBox(ui.refreshing, onRefresh = { vm.load(force = true) }, modifier = Modifier.fillMaxSize()) {

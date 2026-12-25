@@ -227,7 +227,7 @@ private fun FilterRow(ui: TodayUi, onFilter: (PersonFilter) -> Unit) {
     Row(Modifier.fillMaxWidth().background(Aurora.Canvas.copy(alpha = .97f)).padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         LazyRow(Modifier.weight(1f), contentPadding = PaddingValues(start = 16.dp, end = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             item { SelectPill("Me", ui.filter == PersonFilter.Me, { onFilter(PersonFilter.Me) }) }
-            item { SelectPill("Shared", ui.filter == PersonFilter.Shared, { onFilter(PersonFilter.Shared) }) }
+            item { SelectPill("Household", ui.filter == PersonFilter.Shared, { onFilter(PersonFilter.Shared) }) }
             items(ui.people.filter { it.id != ui.meId }, key = { it.id }) { p ->
                 SelectPill(p.name.substringBefore(' '), ui.filter == PersonFilter.Of(p.id), { onFilter(PersonFilter.Of(p.id)) }, dot = p.colour)
             }
