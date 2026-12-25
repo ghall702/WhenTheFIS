@@ -1,10 +1,10 @@
 {
-  "version_code": 12,
-  "version_name": "1.6.1",
-  "apk_url": "https://raw.githubusercontent.com/ghall702/WhenTheFIS/claude/admiring-cerf-fzght3/dist/WhenTheFIs.apk?v=12",
-  "sha256": "54a4b364033297202e70a9a0e01e3ce112217ef6e298b16bb8a10addb6adaf93",
+  "version_code": 13,
+  "version_name": "1.6.2",
+  "apk_url": "https://raw.githubusercontent.com/ghall702/WhenTheFIS/claude/admiring-cerf-fzght3/dist/WhenTheFIs.apk?v=13",
+  "sha256": "206c69c897e13b67d8fc7c68e2710753af412d23bf6cf7d699339818f647069d",
   "size_bytes": 6211106,
   "min_version_code": 0,
-  "notes": "The Now Bar should now work: the app targets Android 16, so it can post Live Updates. Settings \u203a Notifications has a new Now Bar card showing whether Android allows it, with a button to switch it on. 'Keep reminding until it's done' now starts at every hour on new tasks.",
-  "released_at": "2026-12-25T22:18:31Z"
+  "notes": "Repeating a task's reminder is off again by default, and the wording now explains that it only applies to that one task, separately from the to-do digest you set up on the website.",
+  "released_at": "2026-12-25T22:24:17Z"
 }

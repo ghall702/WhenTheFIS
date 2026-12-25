@@ -98,8 +98,6 @@ class TaskEditorViewModel @Inject constructor(
             // The kitchen account isn't a person: its new jobs start on the Household list.
             assigneeType = if (store.isKiosk) "either" else "person",
             assigneeId = if (store.isKiosk) null else store.current?.profileId,
-            // New jobs keep nudging hourly until ticked, unless you pick Off.
-            reminderRepeatMinutes = if (store.serverRepeatReminders) 60 else null,
         ).let {
             // Started from The Good Stuff: an appointment for the household, already featured.
             if (saved.get<String>("good") == "1") it.copy(kind = "appointment", isGoodStuff = true, assigneeType = "either") else it
@@ -323,16 +321,19 @@ fun TaskEditorScreen(onDone: () -> Unit, vm: TaskEditorViewModel = hiltViewModel
                             TextButton({ vm.edit { it.copy(reminderOffsets = listOf(-60)) } }) { Text("Add a reminder") }
                         }
                     }
-                    if (vm.repeatSupported) Text("Keep reminding until it's done", style = MaterialTheme.typography.titleSmall, color = Aurora.Ink, modifier = Modifier.padding(top = 14.dp, bottom = 6.dp))
+                    if (vm.repeatSupported) Text("Repeat this task's reminder until it's ticked", style = MaterialTheme.typography.titleSmall, color = Aurora.Ink, modifier = Modifier.padding(top = 14.dp, bottom = 6.dp))
                     if (vm.repeatSupported) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         listOf(null to "Off", 60 to "Every hour", 120 to "Every 2 hours", 180 to "Every 3 hours").forEach { (m, label) ->
                             SelectPill(label, d.reminderRepeatMinutes == m, { vm.edit { it.copy(reminderRepeatMinutes = m) } })
                         }
                     }
-                    d.reminderRepeatMinutes?.takeIf { vm.repeatSupported }?.let { rep -> Text(
-                        "After the first reminder it nudges again every ${if (rep == 60) "hour" else "${rep / 60} hours"} until it's ticked, skipping your quiet hours. Each nudge stays until the next one.",
+                    if (vm.repeatSupported) Text(
+                        (d.reminderRepeatMinutes?.let { rep ->
+                            "After this task's first reminder, it reminds you again every ${if (rep == 60) "hour" else "${rep / 60} hours"} until it's ticked, skipping your quiet hours. Each nudge stays until the next one. "
+                        } ?: "Off: this task reminds you once (at the times above). ") +
+                            "This is only for this task. It's separate from the to-do digest, the regular list of everything still to do, which you set up on the website.",
                         style = MaterialTheme.typography.bodySmall, color = Aurora.Muted, modifier = Modifier.padding(top = 6.dp, start = 4.dp),
-                    ) }
+                    )
                 }
             }
 
