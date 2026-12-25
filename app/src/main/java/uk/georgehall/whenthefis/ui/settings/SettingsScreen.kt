@@ -399,12 +399,25 @@ private fun NowBarCard(on: Boolean, onChange: (Boolean) -> Unit) {
             Toggle("Show in the Now Bar", "What's next, and reminders due soon, as a Live Update with a countdown and a Done button.", on, onChange)
             Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 14.dp)) {
                 Text(
-                    when (allowed) { true -> "✓ Android allows Live Updates from this app."; false -> "Live Updates are switched off for this app in Android settings."; null -> "" },
+                    when (allowed) { true -> "✓ This phone lets the app into the Now Bar."; false -> "Not allowed into the Now Bar yet: it shows as a normal pinned notification instead."; null -> "" },
                     style = MaterialTheme.typography.bodySmall, color = if (allowed == false) Color(0xFFC2410C) else Aurora.Muted,
                 )
-                Text("On Samsung, also check Settings › Lock screen and AOD › Now Bar, and turn on When The F Is there if it's listed.", style = MaterialTheme.typography.bodySmall, color = Aurora.Muted, modifier = Modifier.padding(top = 4.dp))
+                if (Build.MANUFACTURER.equals("samsung", ignoreCase = true)) {
+                    // One UI 8 only promotes Live Updates from apps on Samsung's own list, unless this developer
+                    // option is on. No app can switch it on itself.
+                    Text(
+                        "Samsung only lets a few approved apps into the Now Bar. To let When The F Is in:\n" +
+                            "1. Settings › About phone › Software information: tap Build number 7 times to unlock Developer options.\n" +
+                            "2. Settings › Developer options: turn on “Live notifications for all apps”.\n" +
+                            "3. Come back here. The line above should then say Android allows it.",
+                        style = MaterialTheme.typography.bodySmall, color = Aurora.Ink, modifier = Modifier.padding(top = 6.dp),
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    GhostPillButton("Open Developer options", { openDeveloperOptions(ctx) }, Modifier.fillMaxWidth())
+                    Spacer(Modifier.height(6.dp))
+                }
                 Spacer(Modifier.height(8.dp))
-                GhostPillButton("Open Now Bar settings", { openNowBarSettings(ctx) }, Modifier.fillMaxWidth())
+                GhostPillButton("Open notification settings", { openNowBarSettings(ctx) }, Modifier.fillMaxWidth())
             }
         }
     }
@@ -422,4 +435,11 @@ private fun openNowBarSettings(ctx: android.content.Context) {
         add(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, pkg))
     }
     for (i in tries) if (runCatching { ctx.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.isSuccess) return
+}
+
+/** Developer options (where Samsung's "Live notifications for all apps" lives); About phone if it's still locked. */
+private fun openDeveloperOptions(ctx: android.content.Context) {
+    for (a in listOf(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS, Settings.ACTION_DEVICE_INFO_SETTINGS, Settings.ACTION_SETTINGS)) {
+        if (runCatching { ctx.startActivity(Intent(a).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.isSuccess) return
+    }
 }
