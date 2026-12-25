@@ -172,6 +172,19 @@ data class SlideshowPhotoDto(
     val crop: CropDto? = null,
     @SerialName("uploaded_by") val uploadedBy: String? = null,
     @SerialName("created_at") val createdAt: String? = null,
+    /** API 1.7.0: where a calendar can sit on the slide without covering faces or the subject. */
+    @SerialName("calendar_area") val calendarArea: CalendarAreaDto? = null,
+)
+
+@Serializable
+data class AreaFraction(val x: Float, val y: Float, val width: Float, val height: Float)
+
+@Serializable
+data class CalendarAreaDto(
+    /** ai | default */
+    val source: String? = null,
+    val pending: Boolean = false,
+    val fraction: AreaFraction? = null,
 )
 
 @Serializable

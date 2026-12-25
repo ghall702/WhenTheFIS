@@ -130,6 +130,7 @@ private fun MainShell(vm: AppViewModel, snackbar: SnackbarHostState) {
             is Link.Task -> nav.navigate(Routes.task(l.id, l.date)) { launchSingleTop = true }
             Link.Notifications -> nav.navigate(Routes.NOTIFICATIONS) { launchSingleTop = true }
             Link.Today -> nav.switchTab(Tab.Today.route)
+            Link.NewTask -> nav.navigate(Routes.edit()) { launchSingleTop = true }
         }
         vm.consumeLink()
     }

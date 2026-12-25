@@ -41,6 +41,7 @@ data class SettingsUi(
     val themeId: String = "android14",
     val chime: Boolean = true,
     val liveUpdates: Boolean = true,
+    val widgetTextSize: Int = 1,
 )
 
 @HiltViewModel
@@ -52,7 +53,7 @@ class SettingsViewModel @Inject constructor(
     private val widgets: WidgetUpdater,
     val updater: uk.georgehall.whenthefis.update.AppUpdater,
 ) : ViewModel() {
-    private val _ui = MutableStateFlow(SettingsUi(isAdmin = store.current?.isAdmin == true, baseUrl = store.baseUrl, remindersHere = store.remindersEnabled, widgetPerson = store.widgetPerson, autoUpdateCheck = store.autoUpdateCheck, autoUpdateDownload = store.autoUpdateDownload, kioskAccount = store.kioskAccount, kioskOverride = store.kioskOverride, themeId = store.themeId, chime = store.chimeEnabled, liveUpdates = store.liveUpdates))
+    private val _ui = MutableStateFlow(SettingsUi(isAdmin = store.current?.isAdmin == true, baseUrl = store.baseUrl, remindersHere = store.remindersEnabled, widgetPerson = store.widgetPerson, autoUpdateCheck = store.autoUpdateCheck, autoUpdateDownload = store.autoUpdateDownload, kioskAccount = store.kioskAccount, kioskOverride = store.kioskOverride, themeId = store.themeId, chime = store.chimeEnabled, liveUpdates = store.liveUpdates, widgetTextSize = store.widgetTextSize))
     val ui = _ui.asStateFlow()
     private val events = Channel<String>(Channel.BUFFERED)
     val messages = events.receiveAsFlow()
@@ -143,6 +144,12 @@ class SettingsViewModel @Inject constructor(
     }
     fun setChime(v: Boolean) { store.chimeEnabled = v; _ui.update { it.copy(chime = v) } }
     fun setLiveUpdates(v: Boolean) { store.liveUpdates = v; _ui.update { it.copy(liveUpdates = v) } }
+
+    fun setWidgetTextSize(i: Int) {
+        store.widgetTextSize = i
+        _ui.update { it.copy(widgetTextSize = i) }
+        viewModelScope.launch { widgets.updateAll() }
+    }
 
     fun setWidgetPerson(p: String) {
         store.widgetPerson = p

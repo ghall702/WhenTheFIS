@@ -51,11 +51,26 @@ data class KitchenPrefs(
     /** Minutes without a touch before the screensaver starts; 0 = never on its own. */
     val screensaverMinutes: Int = 15,
     val ahead: KitchenAhead = KitchenAhead.Today,
+    val calendar: Boolean = true,
+    val calendarOpacity: Float = 0.45f,
+    val calendarMonth: Boolean = false,
+    val calendarTasks: Boolean = false,
 )
+
+/** A slide and the part of it (fractions of the 16:9 picture) where the calendar can go without covering anyone. */
+data class Slide(val url: String, val area: uk.georgehall.whenthefis.data.remote.AreaFraction)
+
+/** The server's safe default: the top-right corner (2592, 96, 1152 × 864 at 3840 × 2160). */
+val DefaultCalendarArea = uk.georgehall.whenthefis.data.remote.AreaFraction(0.675f, 96f / 2160f, 0.3f, 0.4f)
+
+/** One line in the screensaver calendar. */
+data class CalendarLine(val date: LocalDate, val time: String?, val title: String, val colour: String?, val isEvent: Boolean)
 
 /** What the screensaver shows. Photo links are private and expire, so they're never stored. */
 data class SaverData(
-    val slides: List<String> = emptyList(),
+    val slides: List<Slide> = emptyList(),
+    /** Events (and jobs, if chosen) from today on, soonest first. */
+    val calendar: List<CalendarLine> = emptyList(),
     val next: String? = null,
     val missed: Int = 0,
     val countdowns: List<uk.georgehall.whenthefis.data.remote.IdleItem> = emptyList(),
@@ -102,10 +117,15 @@ class KitchenViewModel @Inject constructor(
             keepAwake = store.kitchenKeepAwake,
             screensaverMinutes = store.screensaverMinutes,
             ahead = KitchenAhead.entries.getOrElse(store.kitchenAhead) { KitchenAhead.Today },
+            calendar = store.saverCalendar,
+            calendarOpacity = store.saverCalendarOpacity,
+            calendarMonth = store.saverCalendarMonth,
+            calendarTasks = store.saverCalendarTasks,
         ),
     )
 
-    private val slides = MutableStateFlow<List<String>>(emptyList())
+    private val slides = MutableStateFlow<List<Slide>>(emptyList())
+    private var calendarAt = 0L
     private val countdowns = MutableStateFlow<List<uk.georgehall.whenthefis.data.remote.IdleItem>>(emptyList())
     private var slidesExpire = 0L
     private var countdownsAt = 0L
@@ -113,6 +133,8 @@ class KitchenViewModel @Inject constructor(
 
     private val date = clock.map { it.toLocalDate() }.distinctUntilChanged()
     private val board = date.flatMapLatest { hub.observeBoard(it.toString()) }
+    /** Today to the end of next month, for the screensaver calendar. */
+    private val calendarDays = date.flatMapLatest { d -> hub.observeRange(d.toString(), d.plusMonths(1).withDayOfMonth(d.plusMonths(1).lengthOfMonth()).toString()) }
     /** Tomorrow to the end of the chosen range (empty for Today). */
     private val laterDays = combine(date, prefs.map { it.ahead }.distinctUntilChanged()) { d, a -> d to a }.flatMapLatest { (d, a) ->
         if (a == KitchenAhead.Today) kotlinx.coroutines.flow.flowOf(emptyMap())
@@ -167,10 +189,14 @@ class KitchenViewModel @Inject constructor(
     fun loadSaver() = viewModelScope.launch {
         val now = System.currentTimeMillis()
         if (now > slidesExpire) goodStuff.slideshow().onSuccess { l ->
-            slides.value = l.map { it.slideUrl }
+            slides.value = l.map { Slide(it.slideUrl, it.calendarArea?.fraction?.takeIf { f -> f.width > 0.05f && f.height > 0.05f } ?: DefaultCalendarArea) }
             val exp = l.mapNotNull { p -> p.urlsExpireAt?.let { runCatching { java.time.Instant.parse(it).toEpochMilli() }.getOrNull() } }.minOrNull()
             // Refetch an hour before the links stop working (or in six hours when there's nothing to go by).
             slidesExpire = (exp?.minus(3_600_000) ?: (now + 6 * 3_600_000)).coerceAtLeast(now + 600_000)
+        }
+        if (now > calendarAt && prefs.value.calendar) {
+            val today = UkTime.today()
+            if (hub.refreshLongRange(today, today.plusMonths(1).withDayOfMonth(today.plusMonths(1).lengthOfMonth())).isSuccess) calendarAt = now + 30 * 60_000
         }
         if (now > countdownsAt) {
             val caps = goodStuff.capabilities.value ?: goodStuff.loadCapabilities()
@@ -179,7 +205,16 @@ class KitchenViewModel @Inject constructor(
         }
     }
 
-    val saver: StateFlow<SaverData> = combine(ui, slides, countdowns) { u, s, c ->
+    val saver: StateFlow<SaverData> = combine(ui, slides, countdowns, combine(calendarDays, hub.observeCategories()) { d, c -> d to c }) { u, s, c, (days, categories) ->
+        val hidden = categories.filter { it.isPrivate }.map { it.id }.toSet()
+        val colours = categories.associate { it.id to it.colour }
+        val cal = days.toSortedMap().flatMap { (date, list) ->
+            list.filter { (it.categoryId == null || it.categoryId !in hidden) && !it.isGoodStuff && (it.kind == "appointment" || u.prefs.calendarTasks) }
+                .filter { !(date == u.date.toString() && it.completed && it.kind != "appointment") }
+                .distinctBy { it.taskId + it.dueDate }
+                .sortedBy { it.dueTime ?: "99" }
+                .map { CalendarLine(LocalDate.parse(date), it.dueTime?.take(5), it.title, it.categoryId?.let(colours::get), it.kind == "appointment") }
+        }
         val nowMin = u.now.hour * 60 + u.now.minute
         val jobs = u.columns.flatMap { it.today }.filter { !it.completed && !it.isGoodStuff }.distinctBy { it.taskId + it.dueDate }
         fun mins(t: String?) = UkTime.parseTime(t)?.let { it.hour * 60 + it.minute }
@@ -189,6 +224,7 @@ class KitchenViewModel @Inject constructor(
             next = next?.let { n -> n.title + (n.dueTime?.let { " · ${it.take(5)}" } ?: "") },
             missed = u.columns.sumOf { col -> col.overdue.count { !it.completed } },
             countdowns = c,
+            calendar = cal,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), SaverData())
 
@@ -232,6 +268,11 @@ class KitchenViewModel @Inject constructor(
         val today = UkTime.today()
         if (a.end(today) > today) hub.refreshLongRange(today.plusDays(1), a.end(today))
     }
+
+    fun setCalendar(v: Boolean) { store.saverCalendar = v; prefs.update { it.copy(calendar = v) } }
+    fun setCalendarOpacity(v: Float) { store.saverCalendarOpacity = v; prefs.update { it.copy(calendarOpacity = v) } }
+    fun setCalendarMonth(v: Boolean) { store.saverCalendarMonth = v; prefs.update { it.copy(calendarMonth = v) } }
+    fun setCalendarTasks(v: Boolean) { store.saverCalendarTasks = v; prefs.update { it.copy(calendarTasks = v) } }
 
     fun setScreensaverMinutes(m: Int) { store.screensaverMinutes = m; prefs.update { it.copy(screensaverMinutes = m) } }
 }

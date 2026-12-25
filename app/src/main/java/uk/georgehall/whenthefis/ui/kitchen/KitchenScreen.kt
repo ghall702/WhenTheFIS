@@ -14,6 +14,7 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -443,7 +444,7 @@ private fun KitchenCard(s: Slot, scale: Float, overdue: Boolean, onToggle: (Slot
 
 @Composable
 private fun DisplayPrefs(p: KitchenPrefs, columnHeightDp: Float, vm: KitchenViewModel) {
-    Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 24.dp).padding(bottom = 24.dp)) {
+    Column(Modifier.fillMaxWidth().verticalScroll(androidx.compose.foundation.rememberScrollState()).navigationBarsPadding().padding(horizontal = 24.dp).padding(bottom = 24.dp)) {
         Text("Display preferences", style = MaterialTheme.typography.titleLarge)
         Spacer(Modifier.height(16.dp))
         Text("Size", style = MaterialTheme.typography.titleSmall, color = Aurora.Ink)
@@ -508,6 +509,31 @@ private fun DisplayPrefs(p: KitchenPrefs, columnHeightDp: Float, vm: KitchenView
                     contentAlignment = Alignment.Center,
                 ) { Text(label, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = if (selected) Aurora.OnAccent else Aurora.Violet, maxLines = 1) }
             }
+        }
+        Spacer(Modifier.height(12.dp))
+        PrefSwitch("Calendar on the screensaver", "Placed on each photo where it won't cover faces, pets or what the picture is of", p.calendar, vm::setCalendar)
+        if (p.calendar) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                listOf(false to "Coming up", true to "Month").forEach { (m, label) ->
+                    val selected = p.calendarMonth == m
+                    Box(
+                        Modifier.weight(1f).height(44.dp).clip(RoundedCornerShape(14.dp))
+                            .background(if (selected) Aurora.Violet else Aurora.VioletWash)
+                            .clickable(role = Role.RadioButton) { vm.setCalendarMonth(m) },
+                        contentAlignment = Alignment.Center,
+                    ) { Text(label, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = if (selected) Aurora.OnAccent else Aurora.Violet, maxLines = 1) }
+                }
+            }
+            PrefSwitch(
+                "Include jobs", if (p.calendarMonth) "Days with jobs get a dot too, not just calendar events" else "List jobs alongside calendar events, not just events",
+                p.calendarTasks, vm::setCalendarTasks,
+            )
+            Text("Background: ${(p.calendarOpacity * 100).toInt()}%", style = MaterialTheme.typography.titleSmall, color = Aurora.Ink, modifier = Modifier.padding(top = 4.dp))
+            Text("Lower lets more of the photo show through.", style = MaterialTheme.typography.bodySmall, color = Aurora.Muted)
+            androidx.compose.material3.Slider(
+                p.calendarOpacity, vm::setCalendarOpacity, valueRange = 0.1f..0.9f, steps = 7,
+                colors = androidx.compose.material3.SliderDefaults.colors(thumbColor = Aurora.Violet, activeTrackColor = Aurora.Violet),
+            )
         }
     }
 }

@@ -29,6 +29,7 @@ sealed interface Link {
     data class Task(val id: String, val date: String?) : Link
     data object Today : Link
     data object Notifications : Link
+    data object NewTask : Link
 }
 
 @HiltViewModel
@@ -117,6 +118,7 @@ class AppViewModel @Inject constructor(
         _link.value = when (uri.host) {
             "task" -> uri.pathSegments.firstOrNull()?.let { Link.Task(it, uri.getQueryParameter("date")?.ifBlank { null }) } ?: Link.Today
             "notifications" -> Link.Notifications
+            "new" -> Link.NewTask
             "update" -> { updater.undismiss(); viewModelScope.launch { updater.check() }; null }
             else -> Link.Today
         }

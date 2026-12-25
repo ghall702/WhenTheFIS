@@ -218,6 +218,14 @@ fun SettingsScreen(onLogout: () -> Unit, onKitchen: () -> Unit = {}, onSlideshow
             SelectPill("Household", ui.widgetPerson == "shared", { vm.setWidgetPerson("shared") })
             SelectPill("Everyone", ui.widgetPerson == "all", { vm.setWidgetPerson("all") })
         }
+        Spacer(Modifier.height(10.dp))
+        Text("Widget text size (tap “Aa” on a widget to change just that one)", style = MaterialTheme.typography.bodySmall, color = Aurora.Muted)
+        Spacer(Modifier.height(6.dp))
+        @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class) androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            uk.georgehall.whenthefis.widget.TEXT_SIZE_NAMES.forEachIndexed { i, label ->
+                SelectPill(label, ui.widgetTextSize == i, { vm.setWidgetTextSize(i) })
+            }
+        }
 
         SectionHeader("Devices", ui.devices.size)
         if (ui.pushAvailable && ui.devices.none { it.id == ui.thisDeviceId }) {

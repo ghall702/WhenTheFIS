@@ -9,6 +9,8 @@ import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.compose.ui.unit.TextUnit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.glance.GlanceId
 import androidx.glance.GlanceModifier
@@ -20,7 +22,6 @@ import androidx.glance.action.Action
 import androidx.glance.action.ActionParameters
 import androidx.glance.action.actionParametersOf
 import androidx.glance.action.clickable
-import androidx.glance.appwidget.CheckBox
 import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.GlanceAppWidgetManager
 import androidx.glance.appwidget.GlanceAppWidgetReceiver
@@ -99,6 +100,10 @@ private fun tinted(c: Color) = androidx.glance.ColorFilter.tint(FixedColor(c))
 /** Per-widget state: which person this instance shows, and whether a refresh is running. */
 internal val FILTER_KEY = stringPreferencesKey("filter")
 internal val REFRESHING_KEY = booleanPreferencesKey("refreshing")
+/** Per-widget text size, 0 = Small … 3 = Extra large; unset = the default from Settings. */
+internal val TEXT_SIZE_KEY = intPreferencesKey("text_size")
+internal val TEXT_SCALES = listOf(0.85f, 1f, 1.2f, 1.45f)
+internal val TEXT_SIZE_NAMES = listOf("Small", "Medium", "Large", "Extra large")
 
 private val COMPACT = DpSize(110.dp, 100.dp)
 private val MEDIUM = DpSize(240.dp, 100.dp)
@@ -113,6 +118,7 @@ private data class WidgetData(
     val people: List<Person>,
     val lastSync: Long?,
     val kiosk: Boolean,
+    val textSize: Int,
 )
 
 /**
@@ -138,6 +144,7 @@ abstract class ChecklistWidget(private val kind: WidgetKind) : GlanceAppWidget()
             people = e.hub().observePeople().first(),
             lastSync = e.hub().observeLastSync().first(),
             kiosk = e.store().isKiosk,
+            textSize = e.store().widgetTextSize,
         )
         provideContent { GlanceTheme { Content(data) } }
     }
@@ -147,6 +154,8 @@ abstract class ChecklistWidget(private val kind: WidgetKind) : GlanceAppWidget()
         // My own id means "Me", so shared jobs are included as well.
         val filterKey = (currentState(FILTER_KEY) ?: d.defaultFilter).let { if (it == d.me) "me" else it }
         val refreshing = currentState(REFRESHING_KEY) ?: false
+        val sizeIdx = (currentState(TEXT_SIZE_KEY) ?: d.textSize).coerceIn(0, TEXT_SCALES.lastIndex)
+        val k = TEXT_SCALES[sizeIdx]
         val filter = PersonFilter.fromKey(filterKey)
         val board = d.board.filtered(filter, d.me)
         val size = LocalSize.current
@@ -188,24 +197,28 @@ abstract class ChecklistWidget(private val kind: WidgetKind) : GlanceAppWidget()
             }
             Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Column(GlanceModifier.defaultWeight().clickable(open)) {
-                    Text(title, style = TextStyle(color = FixedColor(Ink), fontSize = if (small) 15.sp else 18.sp, fontWeight = FontWeight.Bold), maxLines = 1)
+                    Text(title, style = TextStyle(color = FixedColor(Ink), fontSize = (if (small) 15 else 19).sp * k, fontWeight = FontWeight.Bold), maxLines = 1)
                     if (!small) Text(
                         if (narrow) UkTime.shortDate(UkTime.today()) else UkTime.longDate(UkTime.today()) + (d.lastSync?.let { " · " + syncedAt(it) } ?: ""),
-                        style = TextStyle(color = FixedColor(Muted), fontSize = 11.sp), maxLines = 1,
+                        style = TextStyle(color = FixedColor(Muted), fontSize = 11.sp * k), maxLines = 1,
                     )
                 }
                 if (d.signedIn) {
-                    if (!narrow && !small) { chip(); Spacer(GlanceModifier.width(4.dp)); count(); Spacer(GlanceModifier.width(2.dp)) }
-                    Box(GlanceModifier.size(36.dp).cornerRadius(18.dp).clickable(actionRunCallback<RefreshAction>()), contentAlignment = Alignment.Center) {
-                        if (refreshing) Text("…", style = TextStyle(color = FixedColor(Violet), fontSize = 16.sp, fontWeight = FontWeight.Bold))
-                        else Image(ImageProvider(R.drawable.ic_widget_refresh), "Refresh", GlanceModifier.size(22.dp))
+                    if (!narrow && !small) { chip(); Spacer(GlanceModifier.width(4.dp)); count(); Spacer(GlanceModifier.width(4.dp)); textButton(sizeIdx); Spacer(GlanceModifier.width(4.dp)) }
+                    if (!small) { roundButton(R.drawable.ic_widget_add, "Add a job", openApp("whenthef://new")); Spacer(GlanceModifier.width(4.dp)) }
+                    Box(
+                        GlanceModifier.size(32.dp).background(ImageProvider(R.drawable.widget_circle), colorFilter = tinted(Theme.accentWash)).cornerRadius(16.dp).clickable(actionRunCallback<RefreshAction>()),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        if (refreshing) Text("…", style = TextStyle(color = FixedColor(Violet), fontSize = 15.sp, fontWeight = FontWeight.Bold))
+                        else Image(ImageProvider(R.drawable.ic_widget_refresh), "Refresh", GlanceModifier.size(18.dp), colorFilter = tinted(Violet))
                     }
                 }
             }
             if (d.signedIn && (narrow || small)) {
                 Spacer(GlanceModifier.height(4.dp))
                 Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    chip(); Spacer(GlanceModifier.defaultWeight()); count()
+                    chip(); Spacer(GlanceModifier.defaultWeight()); textButton(sizeIdx); Spacer(GlanceModifier.width(4.dp)); count()
                 }
             }
             if (!d.signedIn) {
@@ -217,7 +230,7 @@ abstract class ChecklistWidget(private val kind: WidgetKind) : GlanceAppWidget()
                 Spacer(GlanceModifier.height(6.dp))
                 LinearProgressIndicator(
                     progress = done.toFloat() / today.size,
-                    modifier = GlanceModifier.fillMaxWidth().height(5.dp).cornerRadius(3.dp),
+                    modifier = GlanceModifier.fillMaxWidth().height(6.dp).cornerRadius(3.dp),
                     color = FixedColor(Done), backgroundColor = FixedColor(VioletWash),
                 )
             }
@@ -225,73 +238,87 @@ abstract class ChecklistWidget(private val kind: WidgetKind) : GlanceAppWidget()
                 // Tiny size: just the next job.
                 val next = (overdue + today.filter { !it.completed }).firstOrNull()
                 Spacer(GlanceModifier.height(4.dp))
-                Text((next?.let { "Next: ${it.title}" } ?: "All done 🎉"), style = TextStyle(color = FixedColor(Ink), fontSize = 12.sp), maxLines = 1, modifier = GlanceModifier.clickable(open))
+                Text((next?.let { "Next: ${it.title}" } ?: "All done 🎉"), style = TextStyle(color = FixedColor(Ink), fontSize = 12.sp * k), maxLines = 1, modifier = GlanceModifier.clickable(open))
                 return@Column
             }
             Spacer(GlanceModifier.height(6.dp))
             when (kind) {
-                WidgetKind.Upcoming -> UpcomingList(board.upcoming, filter)
-                else -> TodayList(overdue, today, filter, d.people, wide = !narrow, kiosk = d.kiosk)
+                WidgetKind.Upcoming -> UpcomingList(board.upcoming, filter, k)
+                else -> TodayList(overdue, today, filter, d.people, wide = !narrow, kiosk = d.kiosk, k = k)
             }
         }
     }
 
     @Composable
-    private fun TodayList(overdue: List<Slot>, today: List<Slot>, filter: PersonFilter, people: List<Person>, wide: Boolean, kiosk: Boolean) {
+    private fun TodayList(overdue: List<Slot>, today: List<Slot>, filter: PersonFilter, people: List<Person>, wide: Boolean, kiosk: Boolean, k: Float) {
         if (today.isEmpty() && overdue.isEmpty()) {
-            Text("Nothing due today 🎉", style = TextStyle(color = FixedColor(Muted)))
+            Celebrate("Nothing due today", "Enjoy it 🌿", k)
+            return
+        }
+        if (overdue.isEmpty() && today.all { it.completed }) {
+            Celebrate("All done 🎉", "${today.size} ticked off today", k)
             return
         }
         val showOwner = filter == PersonFilter.Everyone
         LazyColumn {
-            if (overdue.isNotEmpty()) item(itemId = "h-missed".hashCode().toLong()) { GroupHeader("Missed") }
-            items(overdue, itemId = { ("o" + it.key).hashCode().toLong() }) { Item(it, isOverdue = true, showOwner = showOwner, wide = wide, kiosk = kiosk) }
+            if (overdue.isNotEmpty()) item(itemId = "h-missed".hashCode().toLong()) { GroupHeader("Missed", k) }
+            items(overdue, itemId = { ("o" + it.key).hashCode().toLong() }) { Item(it, isOverdue = true, showOwner = showOwner, wide = wide, kiosk = kiosk, k = k) }
             if (filter == PersonFilter.Everyone) {
                 // Group by kitchen column: each person, then Shared.
                 val cols = people.map { it.id to it.name } + ("shared" to "Household")
                 cols.forEach { (id, name) ->
                     val slots = today.filter { it.column == id }.sortedBy { it.completed }
                     if (slots.isNotEmpty()) {
-                        item(itemId = ("h$id").hashCode().toLong()) { GroupHeader("$name · ${slots.count { it.completed }}/${slots.size}") }
-                        items(slots, itemId = { it.key.hashCode().toLong() }) { Item(it, isOverdue = false, showOwner = false, wide = wide, kiosk = kiosk) }
+                        item(itemId = ("h$id").hashCode().toLong()) { GroupHeader("$name · ${slots.count { it.completed }}/${slots.size}", k) }
+                        items(slots, itemId = { it.key.hashCode().toLong() }) { Item(it, isOverdue = false, showOwner = false, wide = wide, kiosk = kiosk, k = k) }
                     }
                 }
                 val known = cols.map { it.first }.toSet()
                 val rest = today.filter { it.column !in known }
-                items(rest, itemId = { it.key.hashCode().toLong() }) { Item(it, isOverdue = false, showOwner = true, wide = wide, kiosk = kiosk) }
+                items(rest, itemId = { it.key.hashCode().toLong() }) { Item(it, isOverdue = false, showOwner = true, wide = wide, kiosk = kiosk, k = k) }
             } else {
-                items(today.sortedBy { it.completed }, itemId = { it.key.hashCode().toLong() }) { Item(it, isOverdue = false, showOwner = showOwner, wide = wide, kiosk = kiosk) }
+                items(today.sortedBy { it.completed }, itemId = { it.key.hashCode().toLong() }) { Item(it, isOverdue = false, showOwner = showOwner, wide = wide, kiosk = kiosk, k = k) }
             }
         }
     }
 
     @Composable
-    private fun UpcomingList(upcoming: List<Slot>, filter: PersonFilter) {
+    private fun UpcomingList(upcoming: List<Slot>, filter: PersonFilter, k: Float) {
         if (upcoming.isEmpty()) {
-            Text("Nothing coming up. Tap ↻ to check.", style = TextStyle(color = FixedColor(Muted)))
+            Celebrate("Nothing coming up", "Tap ↻ to check again", k)
             return
         }
         val byDate = upcoming.groupBy { it.dueDate }.toSortedMap()
         LazyColumn {
             byDate.forEach { (date, slots) ->
                 item(itemId = ("d$date").hashCode().toLong()) {
-                    GroupHeader(runCatching { UkTime.relative(UkTime.parse(date)) }.getOrDefault(date))
+                    GroupHeader(runCatching { UkTime.relative(UkTime.parse(date)) }.getOrDefault(date), k)
                 }
                 items(slots, itemId = { ("u" + it.key).hashCode().toLong() }) { s ->
-                    Row(
-                        GlanceModifier.fillMaxWidth().padding(vertical = 3.dp).clickable(openApp("whenthef://task/${s.taskId}?date=${s.dueDate}")),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Box(GlanceModifier.size(width = 4.dp, height = 18.dp).background(colourFor(s.categoryColour ?: s.ownerColour)).cornerRadius(2.dp)) {}
-                        Spacer(GlanceModifier.width(8.dp))
-                        Text(
-                            buildString {
-                                append(s.title)
-                                s.dueTime?.let { append(" · ").append(it.take(5)) }
-                                if (filter == PersonFilter.Everyone) s.owner?.let { append(" · ").append(it.substringBefore(' ')) }
-                            },
-                            style = TextStyle(color = FixedColor(Ink), fontSize = 14.sp), maxLines = 1,
-                        )
+                    Box(GlanceModifier.fillMaxWidth().padding(vertical = 2.dp)) {
+                        Row(
+                            GlanceModifier.fillMaxWidth().background(ImageProvider(R.drawable.widget_card_bg), colorFilter = tinted(Theme.card)).cornerRadius(14.dp)
+                                .padding(horizontal = 8.dp, vertical = (6 * k).dp)
+                                .clickable(openApp("whenthef://task/${s.taskId}?date=${s.dueDate}")),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Box(GlanceModifier.size(width = 4.dp, height = (20 * k).dp).background(colourFor(s.categoryColour ?: s.ownerColour)).cornerRadius(2.dp)) {}
+                            Spacer(GlanceModifier.width(8.dp))
+                            Column(GlanceModifier.defaultWeight()) {
+                                Text(s.title, style = TextStyle(color = FixedColor(Ink), fontSize = 14.sp * k, fontWeight = FontWeight.Medium), maxLines = 1)
+                                val sub = listOfNotNull(
+                                    if (s.kind == "appointment") "Event" else null,
+                                    if (filter == PersonFilter.Everyone) s.owner?.substringBefore(' ') else null,
+                                ).joinToString(" · ")
+                                if (sub.isNotEmpty()) Text(sub, style = TextStyle(color = FixedColor(Muted), fontSize = 11.sp * k), maxLines = 1)
+                            }
+                            s.dueTime?.let { t ->
+                                Spacer(GlanceModifier.width(6.dp))
+                                Box(GlanceModifier.background(ImageProvider(R.drawable.widget_chip_bg), colorFilter = tinted(Theme.accentWash)).cornerRadius(10.dp).padding(horizontal = 7.dp, vertical = 2.dp)) {
+                                    Text(t.take(5), style = TextStyle(color = FixedColor(Violet), fontSize = 12.sp * k, fontWeight = FontWeight.Medium), maxLines = 1)
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -299,40 +326,87 @@ abstract class ChecklistWidget(private val kind: WidgetKind) : GlanceAppWidget()
     }
 
     @Composable
-    private fun GroupHeader(text: String) {
-        Text(
-            text.uppercase(), style = TextStyle(color = FixedColor(Muted), fontSize = 11.sp, fontWeight = FontWeight.Bold),
-            modifier = GlanceModifier.padding(top = 6.dp, bottom = 2.dp), maxLines = 1,
-        )
+    private fun Celebrate(title: String, body: String, k: Float) {
+        Column(
+            GlanceModifier.fillMaxWidth().background(ImageProvider(R.drawable.widget_card_bg), colorFilter = tinted(Theme.card)).cornerRadius(16.dp).padding(14.dp)
+                .clickable(openApp("whenthef://today")),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Text(title, style = TextStyle(color = FixedColor(Ink), fontSize = 16.sp * k, fontWeight = FontWeight.Bold), maxLines = 1)
+            Text(body, style = TextStyle(color = FixedColor(Muted), fontSize = 12.sp * k), maxLines = 2)
+        }
     }
 
     @Composable
-    private fun Item(s: Slot, isOverdue: Boolean, showOwner: Boolean, wide: Boolean, kiosk: Boolean) {
+    private fun GroupHeader(text: String, k: Float) {
+        Text(
+            text.uppercase(), style = TextStyle(color = FixedColor(Muted), fontSize = 11.sp * k, fontWeight = FontWeight.Bold),
+            modifier = GlanceModifier.padding(top = 8.dp, bottom = 3.dp, start = 2.dp), maxLines = 1,
+        )
+    }
+
+    /** "Aa": cycles this widget's text size. */
+    @Composable
+    private fun textButton(sizeIdx: Int) {
+        Box(
+            GlanceModifier.size(32.dp).background(ImageProvider(R.drawable.widget_circle), colorFilter = tinted(Theme.accentWash)).cornerRadius(16.dp)
+                .clickable(actionRunCallback<TextSizeAction>(actionParametersOf(TextSizeAction.Next to (sizeIdx + 1) % TEXT_SCALES.size))),
+            contentAlignment = Alignment.Center,
+        ) { Text("Aa", style = TextStyle(color = FixedColor(Violet), fontSize = (11 + sizeIdx).sp, fontWeight = FontWeight.Bold), maxLines = 1) }
+    }
+
+    @Composable
+    private fun roundButton(icon: Int, label: String, action: Action) {
+        Box(
+            GlanceModifier.size(32.dp).background(ImageProvider(R.drawable.widget_circle), colorFilter = tinted(Theme.accent)).cornerRadius(16.dp).clickable(action),
+            contentAlignment = Alignment.Center,
+        ) { Image(ImageProvider(icon), label, GlanceModifier.size(18.dp), colorFilter = tinted(Theme.onAccent)) }
+    }
+
+    @Composable
+    private fun Item(s: Slot, isOverdue: Boolean, showOwner: Boolean, wide: Boolean, kiosk: Boolean, k: Float) {
         val params = actionParametersOf(
             TickAction.Task to s.taskId, TickAction.Date to s.dueDate,
             TickAction.Profile to (s.profileIdForApi ?: ""), TickAction.Done to !s.completed,
             TickAction.DoneBy to (if (kiosk && s.assigneeType == "both") s.ownerId.orEmpty() else ""),
         )
-        Row(GlanceModifier.fillMaxWidth().padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(GlanceModifier.size(width = 4.dp, height = 22.dp).background(colourFor(s.categoryColour ?: s.ownerColour)).cornerRadius(2.dp)) {}
-            Spacer(GlanceModifier.width(4.dp))
-            CheckBox(
-                checked = s.completed,
-                // Kitchen account: a widget can't ask "Who did this?", so ticking an either/person job opens it in the app.
-                onCheckedChange = if (kiosk && !s.completed && s.assigneeType != "both") openApp("whenthef://task/${s.taskId}?date=${s.dueDate}")
-                    else actionRunCallback<TickAction>(params),
-                text = buildString {
-                    append(s.title)
-                    s.dueTime?.let { append(" · ").append(it.take(5)) }
-                    if (showOwner) s.owner?.let { append(" · ").append(it.substringBefore(' ')) }
-                    if (isOverdue && wide) append(" · since ").append(runCatching { UkTime.shortDate(UkTime.parse(s.dueDate)) }.getOrDefault(s.dueDate))
-                },
-                style = TextStyle(
-                    color = FixedColor(if (isOverdue) Overdue else if (s.completed) Muted else Ink), fontSize = if (wide) 15.sp else 14.sp,
-                    textDecoration = if (s.completed) TextDecoration.LineThrough else TextDecoration.None,
-                ),
-                maxLines = 2,
-            )
+        val openTask = openApp("whenthef://task/${s.taskId}?date=${s.dueDate}")
+        // Kitchen account: a widget can't ask "Who did this?", so ticking an either/person job opens it in the app.
+        val tick = if (kiosk && !s.completed && s.assigneeType != "both") openTask else actionRunCallback<TickAction>(params)
+        val sub = listOfNotNull(
+            s.dueTime?.take(5),
+            if (showOwner) s.owner?.substringBefore(' ') else null,
+            if (isOverdue) "since " + runCatching { UkTime.shortDate(UkTime.parse(s.dueDate)) }.getOrDefault(s.dueDate) else null,
+        ).joinToString(" · ")
+        Box(GlanceModifier.fillMaxWidth().padding(vertical = 2.dp)) {
+            Row(
+                GlanceModifier.fillMaxWidth().background(ImageProvider(R.drawable.widget_card_bg), colorFilter = tinted(if (s.completed) Theme.canvasSoft else Theme.card)).cornerRadius(14.dp)
+                    .padding(start = 8.dp, end = 6.dp, top = (6 * k).dp, bottom = (6 * k).dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(GlanceModifier.size(width = 4.dp, height = (22 * k).dp).background(colourFor(s.categoryColour ?: s.ownerColour)).cornerRadius(2.dp)) {}
+                Spacer(GlanceModifier.width(8.dp))
+                Column(GlanceModifier.defaultWeight().clickable(openTask)) {
+                    Text(
+                        s.title,
+                        style = TextStyle(
+                            color = FixedColor(if (isOverdue) Overdue else if (s.completed) Muted else Ink), fontSize = (if (wide) 15 else 14).sp * k,
+                            fontWeight = if (s.completed) FontWeight.Normal else FontWeight.Medium,
+                            textDecoration = if (s.completed) TextDecoration.LineThrough else TextDecoration.None,
+                        ),
+                        maxLines = 2,
+                    )
+                    if (sub.isNotEmpty()) Text(sub, style = TextStyle(color = FixedColor(if (isOverdue) Overdue else Muted), fontSize = 11.sp * k), maxLines = 1)
+                }
+                Spacer(GlanceModifier.width(6.dp))
+                // A big round tick target: an empty ring to do, a filled green tick when done.
+                val d = (26 * k).dp
+                Box(GlanceModifier.size(d + 8.dp).cornerRadius(20.dp).clickable(tick), contentAlignment = Alignment.Center) {
+                    if (s.completed) Box(GlanceModifier.size(d).background(ImageProvider(R.drawable.widget_circle), colorFilter = tinted(Done)).cornerRadius(d / 2), contentAlignment = Alignment.Center) {
+                        Text("✓", style = TextStyle(color = FixedColor(Color.White), fontSize = 14.sp * k, fontWeight = FontWeight.Bold))
+                    } else Box(GlanceModifier.size(d).background(ImageProvider(R.drawable.widget_ring), colorFilter = tinted(if (isOverdue) Overdue else Violet)).cornerRadius(d / 2)) {}
+                }
+            }
         }
     }
 }
@@ -400,6 +474,17 @@ class FilterAction : ActionCallback {
     override suspend fun onAction(context: Context, glanceId: GlanceId, parameters: ActionParameters) {
         val next = parameters[Next] ?: return
         updateAppWidgetState(context, glanceId) { it[FILTER_KEY] = next }
+        widgetFor(context, glanceId)?.update(context, glanceId)
+    }
+}
+
+/** Cycles this widget's text size: Small → Medium → Large → Extra large. */
+class TextSizeAction : ActionCallback {
+    companion object { val Next = ActionParameters.Key<Int>("next") }
+
+    override suspend fun onAction(context: Context, glanceId: GlanceId, parameters: ActionParameters) {
+        val next = parameters[Next] ?: return
+        updateAppWidgetState(context, glanceId) { it[TEXT_SIZE_KEY] = next }
         widgetFor(context, glanceId)?.update(context, glanceId)
     }
 }

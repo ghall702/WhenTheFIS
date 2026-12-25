@@ -158,6 +158,20 @@ class SessionStore @Inject constructor(@ApplicationContext context: Context) {
     // ---- Kitchen screensaver ----
     /** Minutes without a touch before the kitchen display's screensaver starts; 0 = never. */
     /** Kitchen display: how far ahead to show (KitchenAhead ordinal: today, this week, this month, this year). */
+    /** Screensaver calendar: on/off, panel opacity (0.1–0.9), month grid or upcoming list, and whether upcoming lists jobs too. */
+    var saverCalendar: Boolean
+        get() = prefs.getBoolean("saver_calendar", true)
+        set(v) = prefs.edit { putBoolean("saver_calendar", v) }
+    var saverCalendarOpacity: Float
+        get() = prefs.getFloat("saver_calendar_opacity", 0.45f)
+        set(v) = prefs.edit { putFloat("saver_calendar_opacity", v) }
+    var saverCalendarMonth: Boolean
+        get() = prefs.getBoolean("saver_calendar_month", false)
+        set(v) = prefs.edit { putBoolean("saver_calendar_month", v) }
+    var saverCalendarTasks: Boolean
+        get() = prefs.getBoolean("saver_calendar_tasks", false)
+        set(v) = prefs.edit { putBoolean("saver_calendar_tasks", v) }
+
     var kitchenAhead: Int
         get() = prefs.getInt("kitchen_ahead", 0)
         set(v) = prefs.edit { putInt("kitchen_ahead", v) }
@@ -184,6 +198,11 @@ class SessionStore @Inject constructor(@ApplicationContext context: Context) {
     var screensaverMinutes: Int
         get() = prefs.getInt("screensaver_minutes", 15)
         set(v) = prefs.edit { putInt("screensaver_minutes", v) }
+
+    /** Default text size for widgets (0 Small … 3 Extra large); each widget's "Aa" button can override it. */
+    var widgetTextSize: Int
+        get() = prefs.getInt("widget_text_size", 1)
+        set(v) = prefs.edit { putInt("widget_text_size", v) }
 
     var widgetPerson: String
         get() = prefs.getString("widget_person", "me") ?: "me"

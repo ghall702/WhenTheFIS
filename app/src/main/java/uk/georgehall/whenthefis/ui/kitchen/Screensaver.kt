@@ -91,7 +91,7 @@ fun Screensaver(ui: KitchenUi, saver: SaverData, onWake: () -> Unit) {
                 val p by t.animateFloat(0f, 1f, infiniteRepeatable(tween(SLIDE_MS.toInt() + 4000, easing = LinearEasing), RepeatMode.Reverse), label = "p")
                 val dir = if (i % 2 == 0) 1f else -1f
                 AsyncImage(
-                    slides.getOrNull(i) ?: slides.first(), null,
+                    (slides.getOrNull(i) ?: slides.first()).url, null,
                     Modifier.fillMaxSize().graphicsLayer {
                         val z = 1.04f + 0.07f * p
                         scaleX = z; scaleY = z
@@ -110,9 +110,29 @@ fun Screensaver(ui: KitchenUi, saver: SaverData, onWake: () -> Unit) {
             enter = androidx.compose.animation.fadeIn(tween(900, easing = Motion.EmphasizedDecelerate)) +
                 androidx.compose.animation.slideInVertically(tween(900, easing = Motion.EmphasizedDecelerate)) { it / 24 },
         ) {
+        BoxWithConstraints(Modifier.fillMaxSize()) {
+            // The calendar sits in the space the server found on this photo, so it never covers faces or the subject.
+            val prefs = ui.prefs
+            val area = slides.getOrNull(index.coerceIn(0, (slides.size - 1).coerceAtLeast(0)))?.area ?: DefaultCalendarArea
+            val rect = areaOnScreen(area, maxWidth, maxHeight)
+            val calRight = area.x + area.width / 2 > 0.5f
+            if (prefs.calendar) {
+                val spec = tween<androidx.compose.ui.unit.Dp>(2200, easing = Motion.Emphasized)
+                val cx by androidx.compose.animation.core.animateDpAsState(rect.x, spec, label = "cx")
+                val cy by androidx.compose.animation.core.animateDpAsState(rect.y, spec, label = "cy")
+                val cw by androidx.compose.animation.core.animateDpAsState(rect.w, spec, label = "cw")
+                val ch by androidx.compose.animation.core.animateDpAsState(rect.h, spec, label = "ch")
+                SaverCalendar(
+                    saver.calendar, ui.date, prefs.calendarMonth, prefs.calendarOpacity,
+                    Modifier.offset(cx, cy).size(cw, ch),
+                )
+            }
+            // The clock and countdowns move to the other side from the calendar.
+            val clockAlign = if (prefs.calendar && !calRight) Alignment.BottomEnd else Alignment.BottomStart
+            val countAlign = if (prefs.calendar && calRight) Alignment.TopStart else Alignment.TopEnd
         BoxWithConstraints(Modifier.fillMaxSize().padding(40.dp).offset(dx, dy)) {
             val big = maxWidth > 700.dp
-            Column(Modifier.align(Alignment.BottomStart)) {
+            Column(Modifier.align(clockAlign), horizontalAlignment = if (clockAlign == Alignment.BottomEnd) Alignment.End else Alignment.Start) {
                 // Each digit rolls up on its own when it changes, like a split-flap clock but softer.
                 Row {
                     "%02d:%02d".format(ui.now.hour, ui.now.minute).forEachIndexed { i, ch ->
@@ -145,7 +165,7 @@ fun Screensaver(ui: KitchenUi, saver: SaverData, onWake: () -> Unit) {
                     }
                 }
             }
-            if (saver.countdowns.isNotEmpty()) Column(Modifier.align(Alignment.TopEnd), horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            if (saver.countdowns.isNotEmpty()) Column(Modifier.align(countAlign), horizontalAlignment = if (countAlign == Alignment.TopEnd) Alignment.End else Alignment.Start, verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 saver.countdowns.take(3).forEachIndexed { i, c ->
                     // Countdowns float in one after another.
                     var on by remember(c.title) { androidx.compose.runtime.mutableStateOf(false) }
@@ -165,6 +185,7 @@ fun Screensaver(ui: KitchenUi, saver: SaverData, onWake: () -> Unit) {
                     }
                 }
             }
+        }
         }
         }
     }
