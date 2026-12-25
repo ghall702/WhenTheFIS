@@ -1,10 +1,10 @@
 {
-  "version_code": 14,
-  "version_name": "1.6.3",
-  "apk_url": "https://raw.githubusercontent.com/ghall702/WhenTheFIS/claude/admiring-cerf-fzght3/dist/WhenTheFIs.apk?v=14",
-  "sha256": "e9232590ecf6ce0e69856514fd0186209031b1d48bc289f429081953d6416e00",
+  "version_code": 15,
+  "version_name": "1.6.4",
+  "apk_url": "https://raw.githubusercontent.com/ghall702/WhenTheFIS/claude/admiring-cerf-fzght3/dist/WhenTheFIs.apk?v=15",
+  "sha256": "21dac62d84d78d0d9c96a0d6d06494567cbeae81ce1435b03cb502c36ae0e1ed",
   "size_bytes": 6211106,
   "min_version_code": 0,
-  "notes": "Now Bar on Samsung: Samsung only lets approved apps into the Now Bar unless 'Live notifications for all apps' is turned on in Developer options. Settings \u203a Now Bar now walks you through it, with a button that opens Developer options.",
-  "released_at": "2026-12-25T22:28:36Z"
+  "notes": "Now Bar: the pinned 'What's next' card and quiet re-posted reminders are no longer filed into a hidden silent group, so Samsung should promote them as reliably as normal reminders. They still make no sound.",
+  "released_at": "2026-12-25T22:34:17Z"
 }

@@ -217,7 +217,8 @@ class Notifier @Inject constructor(
             if (!store.isKiosk || p.profileId != null) b.addAction(0, "Done", actionIntent(ACTION_DONE, p, nid))
             b.addAction(0, "Snooze 15m", actionIntent(ACTION_SNOOZE, p, nid))
         }
-        if (silent) b.setSilent(true).setOnlyAlertOnce(true)
+        // Only alert once rather than setSilent: androidx files "silent" ones into a group, which can keep them out of the Now Bar.
+        if (silent) b.setOnlyAlertOnce(true)
         NotificationManagerCompat.from(ctx).notify(nid, b.build())
     }
 
