@@ -138,7 +138,7 @@ class SessionStore @Inject constructor(@ApplicationContext context: Context) {
         get() = prefs.getInt("kitchen_size", 2)
         set(v) = prefs.edit { putInt("kitchen_size", v) }
     var kitchenShowDone: Boolean
-        get() = prefs.getBoolean("kitchen_show_done", true)
+        get() = prefs.getBoolean("kitchen_show_done", false)
         set(v) = prefs.edit { putBoolean("kitchen_show_done", v) }
     var kitchenShowOverdue: Boolean
         get() = prefs.getBoolean("kitchen_show_overdue", true)
@@ -190,6 +190,11 @@ class SessionStore @Inject constructor(@ApplicationContext context: Context) {
     var serverRepeatReminders: Boolean
         get() = prefs.getBoolean("server_repeat_reminders", false)
         set(v) = prefs.edit { putBoolean("server_repeat_reminders", v) }
+
+    /** Pin "what's next" as an ongoing notification (Now Bar / lock screen). On by default on Android 16+. */
+    var nowBarPinned: Boolean
+        get() = prefs.getBoolean("now_bar_pinned", android.os.Build.VERSION.SDK_INT >= 36)
+        set(v) = prefs.edit { putBoolean("now_bar_pinned", v) }
 
     var liveUpdates: Boolean
         get() = prefs.getBoolean("live_updates", true)

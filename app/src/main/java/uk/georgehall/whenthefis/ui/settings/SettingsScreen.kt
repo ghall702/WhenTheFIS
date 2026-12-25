@@ -165,6 +165,13 @@ fun SettingsScreen(onLogout: () -> Unit, onKitchen: () -> Unit = {}, onSlideshow
             }
         }
 
+        AuroraCard(Modifier.fillMaxWidth().padding(top = 10.dp)) {
+            Toggle(
+                "Always show what's next",
+                "Keeps the next job pinned on the lock screen" + (if (Build.VERSION.SDK_INT >= 36) " and in the Now Bar" else "") + ", with a Done button. Silent, and it updates as jobs are ticked.",
+                ui.nowBarPinned, vm::setNowBarPinned,
+            )
+        }
         if (Build.VERSION.SDK_INT >= 36) {
             AuroraCard(Modifier.fillMaxWidth().padding(top = 10.dp)) {
                 Toggle(

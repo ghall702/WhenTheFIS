@@ -45,7 +45,7 @@ enum class KitchenAhead(val label: String) {
 
 data class KitchenPrefs(
     val size: KitchenSize = KitchenSize.M,
-    val showDone: Boolean = true,
+    val showDone: Boolean = false,
     val showOverdue: Boolean = true,
     val keepAwake: Boolean = true,
     /** Minutes without a touch before the screensaver starts; 0 = never on its own. */
@@ -67,6 +67,10 @@ val DefaultCalendarArea = uk.georgehall.whenthefis.data.remote.AreaFraction(0.67
 data class CalendarLine(val date: LocalDate, val time: String?, val title: String, val colour: String?, val isEvent: Boolean)
 
 /** What the screensaver shows. Photo links are private and expire, so they're never stored. */
+/** How long a ticked job celebrates on the kitchen display before it leaves. */
+const val CELEBRATE_MS = 1900L
+
+/** What the screensaver shows. */
 data class SaverData(
     val slides: List<Slide> = emptyList(),
     /** Events (and jobs, if chosen) from today on, soonest first. */
@@ -130,6 +134,9 @@ class KitchenViewModel @Inject constructor(
     private var slidesExpire = 0L
     private var countdownsAt = 0L
     private val status = MutableStateFlow<Pair<Boolean, String?>>(false to null)
+    /** Jobs ticked in the last moment, kept in place while their celebration plays before they leave. */
+    private val recentlyDone = MutableStateFlow<Set<String>>(emptySet())
+    private var seenDone: Set<String>? = null
 
     private val date = clock.map { it.toLocalDate() }.distinctUntilChanged()
     private val board = date.flatMapLatest { hub.observeBoard(it.toString()) }
@@ -143,14 +150,14 @@ class KitchenViewModel @Inject constructor(
 
     val ui: StateFlow<KitchenUi> = combine(
         combine(date, clock, board, laterDays) { d, c, b, l -> Triple(d, c, b to l) },
-        hub.observePeople(), hub.observeCategories(), prefs, combine(status, hub.observePendingCount()) { s, p -> s to p },
-    ) { (d, c, bl), people, categories, p, (st, pending) ->
+        hub.observePeople(), hub.observeCategories(), prefs, combine(status, hub.observePendingCount(), recentlyDone) { s, p, r -> Triple(s, p, r) },
+    ) { (d, c, bl), people, categories, p, (st, pending, recent) ->
         val (b, laterMap) = bl
         // Like the web kitchen page: private categories never go on the shared screen.
         val hidden = categories.filter { it.isPrivate }.map { it.id }.toSet()
         fun visible(s: Slot) = s.categoryId == null || s.categoryId !in hidden
         val today = b.today.filter(::visible)
-        val overdue = b.overdue.filter { visible(it) && !it.completed && !it.isGoodStuff }
+        val overdue = b.overdue.filter { visible(it) && (!it.completed || it.key in recent) && !it.isGoodStuff }
         val cols = people.map { Triple(it.id, it.name, it.colour) } + Triple("shared", "Household", "slate")
         KitchenUi(
             date = d, now = c,
@@ -159,11 +166,12 @@ class KitchenViewModel @Inject constructor(
                 KitchenColumn(
                     id, name, colour,
                     overdue = if (p.showOverdue) overdue.filter { it.column == id } else emptyList(),
-                    today = mine.filter { !it.completed } + if (p.showDone) mine.filter { it.completed } else emptyList(),
+                    // A job that's just been ticked stays where it is while it celebrates, then leaves (or drops to the bottom).
+                    today = mine.filter { !it.completed || it.key in recent } + if (p.showDone) mine.filter { it.completed && it.key !in recent } else emptyList(),
                     // Counts use every job, even when done ones are hidden.
                     done = mine.count { it.completed && !it.isGoodStuff }, total = mine.count { !it.isGoodStuff },
                     later = laterMap.entries.sortedBy { it.key }.mapNotNull { (day, slots) ->
-                        val list = slots.filter { visible(it) && it.column == id && (p.showDone || !it.completed) }
+                        val list = slots.filter { visible(it) && it.column == id && (p.showDone || !it.completed || it.key in recent) }
                         if (list.isEmpty()) null else UkTime.parse(day) to list
                     },
                 )
@@ -229,6 +237,19 @@ class KitchenViewModel @Inject constructor(
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), SaverData())
 
     init {
+        // Spot jobs that become done (here, on a phone, or on the website) and give them their moment.
+        viewModelScope.launch {
+            combine(board, laterDays) { b, l -> (b.today + b.overdue + l.values.flatten()).filter { it.completed }.map { it.key }.toSet() }
+                .collect { done ->
+                    val before = seenDone
+                    seenDone = done
+                    if (before == null) return@collect // first load: nothing to celebrate
+                    val fresh = done - before
+                    if (fresh.isEmpty()) return@collect
+                    recentlyDone.update { it + fresh }
+                    launch { delay(CELEBRATE_MS); recentlyDone.update { it - fresh } }
+                }
+        }
         refresh()
         viewModelScope.launch {
             // Clock for the header (and to roll over to the new day at midnight).

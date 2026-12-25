@@ -83,6 +83,7 @@ interface WidgetEntryPoint {
     fun hub(): HubRepository
     fun store(): SessionStore
     fun sync(): SyncScheduler
+    fun nowBar(): uk.georgehall.whenthefis.push.NowBar
 }
 
 private fun entry(ctx: Context) = EntryPointAccessors.fromApplication(ctx.applicationContext, WidgetEntryPoint::class.java)
@@ -430,6 +431,8 @@ class SharedWidgetReceiver : GlanceAppWidgetReceiver() { override val glanceAppW
 class UpcomingWidgetReceiver : GlanceAppWidgetReceiver() { override val glanceAppWidget: GlanceAppWidget = UpcomingWidget() }
 
 internal suspend fun updateAllWidgets(ctx: Context) {
+    // The pinned "what's next" follows the same changes as the widgets.
+    runCatching { entry(ctx).nowBar().refresh() }
     val m = GlanceAppWidgetManager(ctx)
     listOf(TodayWidget(), EveryoneWidget(), SharedWidget(), UpcomingWidget()).forEach { w ->
         runCatching { if (m.getGlanceIds(w.javaClass).isNotEmpty()) w.updateAll(ctx) }

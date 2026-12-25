@@ -1,0 +1,128 @@
+package uk.georgehall.whenthefis.push
+
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.os.Build
+import androidx.core.app.NotificationCompat
+import androidx.core.app.NotificationManagerCompat
+import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.flow.first
+import uk.georgehall.whenthefis.MainActivity
+import uk.georgehall.whenthefis.R
+import uk.georgehall.whenthefis.core.SessionStore
+import uk.georgehall.whenthefis.core.UkTime
+import uk.georgehall.whenthefis.domain.Slot
+import java.time.LocalDate
+import javax.inject.Inject
+import javax.inject.Singleton
+
+/**
+ * "What's next", pinned: one quiet ongoing notification that always shows the next thing to do (missed jobs
+ * first, then today's by time). On Android 16 it's a Live Update, so Samsung's One UI 8 shows it in the Now Bar
+ * on the lock screen, with a countdown to the due time and a Done button. Redrawn whenever the board changes
+ * (every widget refresh), and gone when there's nothing left or it's switched off.
+ */
+@Singleton
+class NowBar @Inject constructor(
+    @ApplicationContext private val ctx: Context,
+    private val store: SessionStore,
+    private val hub: uk.georgehall.whenthefis.data.repo.HubRepository,
+    private val notifier: Notifier,
+) {
+    companion object {
+        const val CH_NOW = "now"
+        const val NOW_ID = 7_340_001
+    }
+
+    private fun channel() {
+        if (Build.VERSION.SDK_INT < 26) return
+        ctx.getSystemService(NotificationManager::class.java).createNotificationChannel(
+            NotificationChannel(CH_NOW, "What's next (pinned)", NotificationManager.IMPORTANCE_LOW).apply {
+                description = "Always shows the next thing to do, in the Now Bar and on the lock screen. Silent."
+                setShowBadge(false)
+                lockscreenVisibility = android.app.Notification.VISIBILITY_PUBLIC
+            },
+        )
+    }
+
+    suspend fun refresh() {
+        val me = store.current?.profileId
+        val nm = NotificationManagerCompat.from(ctx)
+        if (me != null) runCatching {
+            // Keep the to-do digest on screen in step: ticked jobs come off it straight away.
+            val b = hub.observeBoard(UkTime.todayIso()).first()
+            val done = (b.today + b.overdue).filter { it.completed }
+            notifier.pruneDigest(done.map { "${it.taskId}:${it.dueDate}" }.toSet(), done.map { it.title.trim() }.toSet())
+        }
+        if (!store.nowBarPinned || me == null || store.isKiosk || !nm.areNotificationsEnabled()) { nm.cancel(NOW_ID); return }
+        val today = UkTime.todayIso()
+        val board = hub.observeBoard(today).first()
+        fun mineOnly(l: List<Slot>) = l.filter { !it.completed && !it.isGoodStuff && (it.ownerId == null || it.ownerId == me || it.column == "shared") }
+            .distinctBy { it.taskId + it.dueDate }
+        val nowMin = UkTime.now().let { it.hour * 60 + it.minute }
+        fun mins(s: Slot) = UkTime.parseTime(s.dueTime)?.let { it.hour * 60 + it.minute }
+        val missed = mineOnly(board.overdue).sortedBy { it.dueDate }
+        val todays = mineOnly(board.today).filter { it !in missed }
+            .sortedWith(compareBy<Slot> { mins(it) ?: Int.MAX_VALUE })
+        // Next: anything missed, then the next timed job still ahead (or just gone), then untimed ones.
+        val next = missed.firstOrNull()
+            ?: todays.firstOrNull { (mins(it) ?: Int.MAX_VALUE) >= nowMin - 60 }
+            ?: todays.firstOrNull()
+        if (next == null) { nm.cancel(NOW_ID); return }
+        val left = (missed.size + todays.size - 1).coerceAtLeast(0)
+        post(next, isMissed = next in missed, left = left)
+    }
+
+    private fun post(s: Slot, isMissed: Boolean, left: Int) {
+        channel()
+        val time = UkTime.parseTime(s.dueTime)
+        val due = if (!isMissed && time != null) LocalDate.parse(s.dueDate).atTime(time).atZone(UkTime.ZONE).toInstant().toEpochMilli() else null
+        val now = System.currentTimeMillis()
+        val text = buildString {
+            when {
+                isMissed -> append("Missed · ").append(runCatching { UkTime.shortDate(UkTime.parse(s.dueDate)) }.getOrDefault(s.dueDate))
+                time != null -> append("Due ").append(s.dueTime!!.take(5))
+                else -> append("Today")
+            }
+            if (left > 0) append(" · ").append(left).append(" more")
+        }
+        val open = Intent(Intent.ACTION_VIEW, Uri.parse("whenthef://task/${s.taskId}?date=${s.dueDate}"), ctx, MainActivity::class.java)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+        val b = NotificationCompat.Builder(ctx, CH_NOW)
+            .setSmallIcon(R.drawable.ic_stat_tick)
+            .setContentTitle(s.title)
+            .setContentText(text)
+            .setOngoing(true)
+            .setOnlyAlertOnce(true)
+            .setSilent(true)
+            .setShowWhen(due != null)
+            .setCategory(NotificationCompat.CATEGORY_REMINDER)
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+            .setContentIntent(PendingIntent.getActivity(ctx, NOW_ID, open, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE))
+        if (due != null) b.setWhen(due).setUsesChronometer(due > now).setChronometerCountDown(due > now)
+        if (s.kind != "appointment") {
+            val done = Intent(ctx, NotificationActionReceiver::class.java).apply {
+                action = Notifier.ACTION_DONE
+                putExtra(Notifier.EXTRA_TASK, s.taskId); putExtra(Notifier.EXTRA_DATE, s.dueDate); putExtra(Notifier.EXTRA_PROFILE, s.profileIdForApi)
+                putExtra(Notifier.EXTRA_NOTIF_ID, NOW_ID)
+            }
+            b.addAction(0, "Done", PendingIntent.getBroadcast(ctx, NOW_ID, done, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE))
+        }
+        val chip = when {
+            isMissed -> "Missed"
+            due == null -> "To do"
+            due <= now -> "Now"
+            due - now < 3_600_000 -> "${(due - now) / 60_000}m"
+            else -> s.dueTime!!.take(5)
+        }
+        b.addExtras(android.os.Bundle().apply {
+            if (store.liveUpdates) putBoolean("android.requestPromotedOngoing", true) // Live Update → Now Bar
+            putString("android.shortCriticalText", chip)
+        })
+        runCatching { NotificationManagerCompat.from(ctx).notify(NOW_ID, b.build()) }
+    }
+}

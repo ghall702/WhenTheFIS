@@ -32,3 +32,38 @@ class RepeatReminderTest {
         assertTrue(flagged.repeat); assertTrue(flagged.expiresIn!! in 1790..1800)
     }
 }
+
+class CopilotResponseTest {
+    private val json = kotlinx.serialization.json.Json { ignoreUnknownKeys = true }
+    private fun parse(s: String) = json.decodeFromString<uk.georgehall.whenthefis.data.remote.CopilotResponse>(s)
+
+    @Test fun changedAcceptsEveryShape() {
+        assertFalse(parse("""{"text":"Hi Joanne! How can I help today?","changed":[]}""").changed)
+        assertTrue(parse("""{"text":"Done","changed":[{"task_id":"t1"}]}""").changed)
+        assertTrue(parse("""{"text":"Done","changed":true}""").changed)
+        assertFalse(parse("""{"text":"Hi","changed":false}""").changed)
+        assertFalse(parse("""{"text":"Hi"}""").changed)
+    }
+}
+
+class DigestPayloadTest {
+    @Test fun readsLinesAndTag() {
+        val p = PushPayload.from(mapOf(
+            "type" to "digest", "title" to "✨ Rise and shine, it's 10am ✨", "body" to "🦋 Today, you need to: 🦋",
+            "tag" to "digest:p1", "expires_in" to "4200", "lines" to """["Wash up","• Take tablets · 12:00","Bins"]""",
+        ))
+        assertEquals(listOf("Wash up", "Take tablets · 12:00", "Bins"), p.lines)
+        assertEquals("digest:p1", p.tag); assertEquals(4200L, p.expiresIn)
+        assertEquals(listOf("A", "B"), PushPayload.from(mapOf("title" to "x", "lines" to "* A\n* B")).lines)
+    }
+}
+
+class DigestItemsTest {
+    @Test fun itemsCarryTheirJob() {
+        val p = PushPayload.from(mapOf("type" to "digest", "title" to "t",
+            "items" to """[{"task_id":"t1","due_date":"2026-12-26","text":"Wash up · 16:00"},{"task_id":null,"text":"Bins"}]"""))
+        assertTrue(p.isDigest)
+        assertEquals(listOf("t1", null), p.items.map { it.taskId })
+        assertEquals("Wash up · 16:00", p.items[0].text)
+    }
+}

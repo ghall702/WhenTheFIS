@@ -321,7 +321,18 @@ data class CopilotMessage(val role: String, val text: String, val attachments: L
 data class CopilotRequest(val messages: List<CopilotMessage>)
 
 @Serializable
-data class CopilotResponse(val text: String = "", val changed: Boolean = false)
+data class CopilotResponse(
+    val text: String = "",
+    /** Older servers send true/false; newer ones a list of what changed. Either way: did anything change? */
+    @SerialName("changed") val changedRaw: kotlinx.serialization.json.JsonElement? = null,
+) {
+    val changed: Boolean get() = when (val c = changedRaw) {
+        null, kotlinx.serialization.json.JsonNull -> false
+        is kotlinx.serialization.json.JsonArray -> c.isNotEmpty()
+        is kotlinx.serialization.json.JsonObject -> c.isNotEmpty()
+        is kotlinx.serialization.json.JsonPrimitive -> c.content == "true" || (c.content.toIntOrNull() ?: 0) > 0
+    }
+}
 
 @Serializable
 data class PrefsPatch(

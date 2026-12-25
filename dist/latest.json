@@ -1,10 +1,10 @@
 {
-  "version_code": 9,
-  "version_name": "1.4.1",
-  "apk_url": "https://raw.githubusercontent.com/ghall702/WhenTheFIS/claude/admiring-cerf-fzght3/dist/WhenTheFIs.apk?v=9",
-  "sha256": "d1ca0b8161fe51a95692c55adecb505c48a2c8643622a637422b0c18d4c38dbc",
+  "version_code": 10,
+  "version_name": "1.5.0",
+  "apk_url": "https://raw.githubusercontent.com/ghall702/WhenTheFIS/claude/admiring-cerf-fzght3/dist/WhenTheFIs.apk?v=10",
+  "sha256": "3939acaeec57bf8c076223aa9a9e80ab8f79076dea83f63b4713e1c7f394dadc",
   "size_bytes": 6201024,
   "min_version_code": 0,
-  "notes": "Repeat reminder nudges now stay on screen until the next one arrives.",
-  "released_at": "2026-12-25T16:59:57Z"
+  "notes": "Copilot fixed. Your next job is pinned on the lock screen / Now Bar with a Done button. Ticked jobs on the kitchen display sparkle and float away. Ready for the to-do digest, which drops jobs as soon as they're ticked.",
+  "released_at": "2026-12-25T21:18:31Z"
 }

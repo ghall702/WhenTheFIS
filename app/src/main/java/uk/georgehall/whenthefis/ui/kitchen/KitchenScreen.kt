@@ -1,5 +1,11 @@
 package uk.georgehall.whenthefis.ui.kitchen
 
+import uk.georgehall.whenthefis.ui.theme.Motion
+
+import androidx.compose.ui.graphics.graphicsLayer
+
+import androidx.compose.ui.draw.drawBehind
+
 import android.app.Activity
 import uk.georgehall.whenthefis.ui.theme.motionItem
 import java.time.LocalDate
@@ -359,14 +365,14 @@ private fun KitchenColumnView(c: KitchenColumn, ui: KitchenUi, scale: Float, mod
                 contentPadding = androidx.compose.foundation.layout.PaddingValues(start = 8.dp, end = 8.dp, bottom = 8.dp),
                 verticalArrangement = Arrangement.spacedBy((CARD_GAP_DP * scale).dp),
             ) {
-                items(c.overdue, key = { "o" + it.key }) {  androidx.compose.foundation.layout.Box(motionItem()) {KitchenCard(it, scale, overdue = true, onToggle) } }
-                items(c.today, key = { it.key }) {  androidx.compose.foundation.layout.Box(motionItem()) {KitchenCard(it, scale, overdue = false, onToggle) } }
+                items(c.overdue, key = { "o" + it.key }) {  androidx.compose.foundation.layout.Box(motionItem()) {KitchenCard(it, scale, overdue = true, onToggle, leaves = !ui.prefs.showDone) } }
+                items(c.today, key = { it.key }) {  androidx.compose.foundation.layout.Box(motionItem()) {KitchenCard(it, scale, overdue = false, onToggle, leaves = !ui.prefs.showDone) } }
                 if (c.later.isNotEmpty() && c.overdue.isEmpty() && c.today.isEmpty()) item(key = "nothing-today") {
                     Text(if (c.total > 0) "All done today 🎉" else "Nothing today", fontSize = (14 * scale).sp, color = Aurora.Muted, modifier = Modifier.padding(horizontal = 6.dp, vertical = 4.dp))
                 }
                 c.later.forEach { (day, slots) ->
                     item(key = "d$day") { DayHeader(day, ui.date, scale) }
-                    items(slots, key = { "l" + it.key + day }) {  androidx.compose.foundation.layout.Box(motionItem()) {KitchenCard(it, scale, overdue = false, onToggle) } }
+                    items(slots, key = { "l" + it.key + day }) {  androidx.compose.foundation.layout.Box(motionItem()) {KitchenCard(it, scale, overdue = false, onToggle, leaves = !ui.prefs.showDone) } }
                 }
             }
         }
@@ -383,8 +389,25 @@ private fun DayHeader(day: LocalDate, today: LocalDate, scale: Float) {
 }
 
 @Composable
-private fun KitchenCard(s: Slot, scale: Float, overdue: Boolean, onToggle: (Slot) -> Unit) {
+private fun KitchenCard(s: Slot, scale: Float, overdue: Boolean, onToggle: (Slot) -> Unit, leaves: Boolean = true) {
     val haptics = rememberHaptics()
+    // The moment a job becomes done: the card glows, the tick pops, sparkles burst from it, then (when done jobs
+    // are hidden) it floats up and fades away while the list closes the gap underneath.
+    val party = remember(s.key) { androidx.compose.animation.core.Animatable(if (s.completed) 1f else 0f) }
+    var wasDone by remember(s.key) { androidx.compose.runtime.mutableStateOf(s.completed) }
+    LaunchedEffect(s.completed) {
+        if (s.completed && !wasDone) {
+            party.snapTo(0f)
+            party.animateTo(1f, androidx.compose.animation.core.tween(CELEBRATE_MS.toInt() - 80, easing = androidx.compose.animation.core.LinearEasing))
+        } else if (!s.completed) party.snapTo(0f)
+        wasDone = s.completed
+    }
+    val t = party.value
+    val celebrating = s.completed && t < 1f
+    fun seg(a: Float, b: Float) = ((t - a) / (b - a)).coerceIn(0f, 1f)
+    val glow = if (celebrating) (if (t < 0.25f) seg(0f, 0.25f) else 1f - seg(0.25f, 0.75f)) else 0f
+    val pop = if (celebrating) { val x = seg(0f, 0.3f); 1f + 0.35f * kotlin.math.sin(x * Math.PI).toFloat() } else 1f
+    val out = if (celebrating && leaves) Motion.EmphasizedAccelerate.transform(seg(0.58f, 1f)) else 0f
     val accent = colourFor(s.categoryColour ?: s.ownerColour)
     val theme = Themes.current
     val bg by animateColorAsState(
@@ -396,7 +419,15 @@ private fun KitchenCard(s: Slot, scale: Float, overdue: Boolean, onToggle: (Slot
     val cardShape = RoundedCornerShape(minOf(16.dp * scale.coerceAtMost(1.3f), theme.radius))
     val circle = (30 * scale).dp
     Row(
-        Modifier.fillMaxWidth().themedCard(cardShape).clip(cardShape).background(bg)
+        Modifier.fillMaxWidth()
+            .graphicsLayer {
+                alpha = 1f - out
+                val sc = 1f - 0.06f * out
+                scaleX = sc; scaleY = sc
+                translationY = -18.dp.toPx() * out
+            }
+            .themedCard(cardShape).clip(cardShape).background(bg)
+            .drawBehind { if (glow > 0f) drawRect(DoneGreen.copy(alpha = 0.28f * glow)) }
             .border(maxOf(1.dp, theme.borderWidth.coerceAtMost(2.5.dp)), if (overdue && !s.completed) statusColours(SlotStatus.Overdue).fg.copy(alpha = .35f) else Aurora.Border, cardShape)
             .then(
                 // A Good Stuff plan is something to look forward to: it never needs a tick.
@@ -434,7 +465,24 @@ private fun KitchenCard(s: Slot, scale: Float, overdue: Boolean, onToggle: (Slot
             return@Row
         }
         Box(
-            Modifier.size(circle).clip(if (theme.radius < 4.dp) RoundedCornerShape(3.dp) else CircleShape).background(if (s.completed) DoneGreen else Color.Transparent).border((2 * scale.coerceAtLeast(1f)).dp, ring, if (theme.radius < 4.dp) RoundedCornerShape(3.dp) else CircleShape),
+            Modifier.size(circle)
+                .drawBehind {
+                    // Sparkles: a ring of little stars flying out from the tick and fading.
+                    if (celebrating) {
+                        val burst = seg(0f, 0.55f)
+                        val fade = 1f - seg(0.2f, 0.6f)
+                        if (fade > 0f) for (i in 0 until 12) {
+                            val ang = (i / 12f) * 2f * Math.PI.toFloat() + 0.3f
+                            val dist = size.minDimension * (0.55f + 1.1f * Motion.EmphasizedDecelerate.transform(burst)) * (if (i % 2 == 0) 1f else 0.75f)
+                            val c = center + androidx.compose.ui.geometry.Offset(kotlin.math.cos(ang) * dist, kotlin.math.sin(ang) * dist)
+                            val r = size.minDimension * (if (i % 3 == 0) 0.09f else 0.06f) * (1f - 0.5f * burst)
+                            val colour = listOf(DoneGreen, Color(0xFFFFD166), Color(0xFFFF8FB1), Color(0xFF8EC5FF))[i % 4]
+                            drawCircle(colour.copy(alpha = fade), r, c)
+                        }
+                    }
+                }
+                .graphicsLayer { scaleX = pop; scaleY = pop }
+                .clip(if (theme.radius < 4.dp) RoundedCornerShape(3.dp) else CircleShape).background(if (s.completed) DoneGreen else Color.Transparent).border((2 * scale.coerceAtLeast(1f)).dp, ring, if (theme.radius < 4.dp) RoundedCornerShape(3.dp) else CircleShape),
             contentAlignment = Alignment.Center,
         ) {
             if (s.completed) Icon(Icons.Rounded.Check, null, tint = OnStrong, modifier = Modifier.size(circle * 0.7f))
